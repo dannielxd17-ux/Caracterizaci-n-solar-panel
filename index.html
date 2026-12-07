@@ -163,7 +163,7 @@
 
             <!-- Contenedor 16:9 del Reproductor -->
             <div class="relative w-full aspect-video rounded-xl overflow-hidden bg-slate-950 border border-slate-800 shadow-inner flex items-center justify-center">
-              <div id="video-placeholder" class="text-center p-6 max-w-md">
+              <div id="video-placeholder" class="hidden text-center p-6 max-w-md">
                 <div class="w-14 h-14 rounded-2xl bg-slate-900 border border-slate-800 text-emerald-400 flex items-center justify-center mx-auto mb-3">
                   <i data-lucide="play" class="w-7 h-7"></i>
                 </div>
@@ -173,7 +173,7 @@
                 </p>
               </div>
 
-              <video id="native-video-player" class="hidden w-full h-full object-contain bg-black" controls playsinline></video>
+              <video id="native-video-player" src="tutorial.mp4" preload="metadata" class="w-full h-full object-contain bg-black" controls playsinline></video>
 
               <iframe id="youtube-video-player" class="hidden w-full h-full border-0"
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
