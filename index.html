@@ -2979,11 +2979,11 @@
       renderDataTable();
       if (window.lucide) lucide.createIcons();
       
-      const videoInput = document.getElementById('videoUrlInput');
-      if (videoInput) {
-        videoInput.value = 'tutorial.mp4';
-        loadVideoSource();
-        }
+      const inputVideo = document.querySelector('input[placeholder*="YouTube"]');
+
+
+
+if (inputVideo) { inputVideo.value = 'tutorial.mp4'; inputVideo.nextElementSibling.click(); }
     });
   </script>
 </body>
