@@ -2978,6 +2978,12 @@
       renderSessionManagementUI();
       renderDataTable();
       if (window.lucide) lucide.createIcons();
+      
+      const videoInput = document.getElementById('videoUrlInput');
+      if (videoInput) {
+        videoInput.value = 'tutorial.mp4';
+        loadVideoSource();
+        }
     });
   </script>
 </body>
