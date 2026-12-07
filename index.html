@@ -1,0 +1,2984 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Caracterización Fotovoltaica y Estimación MPPT — FIEE UNMSM</title>
+
+  <!-- Tipografías: Inter y JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            labBg: '#f8fafc',
+            labBorder: '#e2e8f0',
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Librerías Científicas y de Visualización -->
+  <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+
+  <!-- KaTeX para renderizado matemático de ecuaciones -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    body {
+      background-color: #f8fafc;
+      color: #0f172a;
+      font-family: 'Inter', sans-serif;
+    }
+    .katex-display {
+      overflow-x: auto;
+      overflow-y: hidden;
+      padding: 0.35rem 0;
+      margin: 0.25rem 0 !important;
+    }
+    /* Scrollbar sutil para contenedores técnicos */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-emerald-100 selection:text-emerald-900">
+
+  <!-- Contenedor de Notificaciones Flotantes (Toast) -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+  <!-- Cabecera Ejecutiva de Laboratorio -->
+  <header class="bg-gradient-to-r from-slate-950 via-slate-900 to-emerald-950 text-white border-b border-slate-800 shadow-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="flex items-start gap-3.5">
+          <div class="w-11 h-11 rounded-xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center shrink-0 mt-0.5 text-emerald-400">
+            <i data-lucide="sun" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-[11px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                Métodos Numéricos · FIEE UNMSM
+              </span>
+              <span id="header-panel-badge" class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 border border-slate-700">
+                Módulo: Sin configurar
+              </span>
+            </div>
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white mt-1">
+              Caracterización Fotovoltaica y Estimación MPPT
+            </h1>
+            <p class="text-xs sm:text-sm text-slate-300">
+              Análisis comparativo multi-sesión, ecuaciones polinomiales explícitas y cálculo de raíces <span class="font-mono text-emerald-300">dP/dV = 0</span>
+            </p>
+          </div>
+        </div>
+
+        <!-- Estado Dinámico de Sesiones en Tiempo Real -->
+        <div id="header-sessions-status" class="flex flex-wrap items-center gap-2 text-xs">
+          <!-- Renderizado dinámicamente según sesiones activas (2 a 4) -->
+        </div>
+      </div>
+
+      <!-- Navegación Principal (4 Pestañas) -->
+      <nav class="mt-5 flex overflow-x-auto gap-1.5 pb-1" aria-label="Pestañas de la aplicación">
+        <button onclick="switchTab('tab-guide')" id="btn-tab-guide"
+          class="tab-btn active whitespace-nowrap px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-all flex items-center gap-2 bg-emerald-600 text-white shadow-sm">
+          <span class="w-5 h-5 rounded-md bg-white/20 text-[11px] font-mono flex items-center justify-center">1</span>
+          Guía y Video Tutorial
+        </button>
+
+        <button onclick="switchTab('tab-data')" id="btn-tab-data"
+          class="tab-btn whitespace-nowrap px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-all flex items-center gap-2 text-slate-300 hover:text-white hover:bg-slate-800/80">
+          <span class="w-5 h-5 rounded-md bg-slate-800 text-[11px] font-mono flex items-center justify-center">2</span>
+          Configuración y Carga de Datos
+        </button>
+
+        <button onclick="switchTab('tab-interp')" id="btn-tab-interp"
+          class="tab-btn whitespace-nowrap px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-all flex items-center gap-2 text-slate-300 hover:text-white hover:bg-slate-800/80">
+          <span class="w-5 h-5 rounded-md bg-slate-800 text-[11px] font-mono flex items-center justify-center">3</span>
+          Interpolación Numérica
+        </button>
+
+        <button onclick="switchTab('tab-mppt')" id="btn-tab-mppt"
+          class="tab-btn whitespace-nowrap px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-all flex items-center gap-2 text-slate-300 hover:text-white hover:bg-slate-800/80">
+          <span class="w-5 h-5 rounded-md bg-slate-800 text-[11px] font-mono flex items-center justify-center">4</span>
+          Cálculo MPPT y Diagnóstico
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Contenedor Principal -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- ===================================================================== -->
+    <!-- PESTAÑA 1: GUÍA Y VIDEO TUTORIAL                                      -->
+    <!-- ===================================================================== -->
+    <section id="tab-guide" class="tab-panel space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- Columna Izquierda: Reproductor de Video Tutorial Adaptable 16:9 -->
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-[#e2e8f0] shadow-sm p-5 sm:p-6 flex flex-col justify-between">
+          <div>
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div>
+                <span class="text-xs font-mono font-semibold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
+                  Multimedia Experimental
+                </span>
+                <h2 class="text-lg font-bold text-slate-900 mt-1.5">Video Tutorial de Adquisición en Campo</h2>
+              </div>
+              <button onclick="switchTab('tab-data')" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition flex items-center gap-1.5">
+                Ir a Carga de Datos
+                <i data-lucide="arrow-right" class="w-4 h-4"></i>
+              </button>
+            </div>
+
+            <!-- Contenedor 16:9 del Reproductor -->
+            <div class="relative w-full aspect-video rounded-xl overflow-hidden bg-slate-950 border border-slate-800 shadow-inner flex items-center justify-center">
+              <div id="video-placeholder" class="text-center p-6 max-w-md">
+                <div class="w-14 h-14 rounded-2xl bg-slate-900 border border-slate-800 text-emerald-400 flex items-center justify-center mx-auto mb-3">
+                  <i data-lucide="play" class="w-7 h-7"></i>
+                </div>
+                <p class="text-sm font-semibold text-white">Reproductor Listo para tu Tutorial</p>
+                <p class="text-xs text-slate-400 mt-1">
+                  Pega un enlace de YouTube, indica la ruta de tu archivo en el repositorio (ej. <span class="font-mono text-emerald-300">tutorial.mp4</span>) o sube un video local desde tu equipo.
+                </p>
+              </div>
+
+              <video id="native-video-player" class="hidden w-full h-full object-contain bg-black" controls playsinline></video>
+
+              <iframe id="youtube-video-player" class="hidden w-full h-full border-0"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                allowfullscreen></iframe>
+            </div>
+          </div>
+
+          <!-- Controles de Fuente de Video -->
+          <div class="mt-4 pt-4 border-t border-slate-100 space-y-3">
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input id="video-url-input" type="text"
+                placeholder="Pega enlace de YouTube (https://youtu.be/...) o ruta del repo (tutorial.mp4)"
+                class="flex-1 px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600 transition font-mono" />
+              <button onclick="loadVideoFromUrl()"
+                class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-medium transition shrink-0 shadow-sm">
+                Cargar Enlace
+              </button>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+              <label class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-medium cursor-pointer transition">
+                <i data-lucide="upload" class="w-4 h-4 text-emerald-600"></i>
+                Subir video local (.mp4, .webm, .mov)
+                <input type="file" id="local-video-input" accept="video/mp4,video/webm,video/quicktime,video/*" class="hidden" onchange="loadLocalVideo(event)" />
+              </label>
+
+              <button onclick="resetVideoPlayer()" class="text-slate-400 hover:text-slate-700 underline">
+                Limpiar reproductor
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Columna Derecha: Diagrama Esquemático Vectorial + Protocolo en 4 Pasos -->
+        <div class="lg:col-span-5 space-y-6">
+          <div class="bg-white rounded-2xl border border-[#e2e8f0] shadow-sm p-5">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-slate-900">Esquema de Conexión del Banco de Pruebas</h3>
+              <span class="text-[11px] font-mono text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">Topología DC</span>
+            </div>
+
+            <div class="rounded-xl bg-slate-50 border border-slate-200 p-3">
+              <svg viewBox="0 0 560 230" class="w-full h-auto" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+                    <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#e2e8f0" stroke-width="0.7"/>
+                  </pattern>
+                </defs>
+                <rect width="560" height="230" rx="8" fill="url(#grid)" />
+
+                <!-- Cable superior: Panel (+) -> Amperímetro -> Nodo V -> Potenciómetro -->
+                <polyline points="95,55 175,55" fill="none" stroke="#dc2626" stroke-width="2.5" />
+                <polyline points="225,55 425,55 425,78" fill="none" stroke="#dc2626" stroke-width="2.5" />
+                <!-- Cable inferior de retorno (GND) -->
+                <polyline points="95,175 425,175 425,152" fill="none" stroke="#1e293b" stroke-width="2.5" />
+
+                <!-- Derivación Voltímetro en Paralelo -->
+                <line x1="315" y1="55" x2="315" y2="90" stroke="#dc2626" stroke-width="2" />
+                <line x1="315" y1="140" x2="315" y2="175" stroke="#1e293b" stroke-width="2" />
+                <circle cx="315" cy="55" r="3.5" fill="#dc2626" />
+                <circle cx="315" cy="175" r="3.5" fill="#1e293b" />
+
+                <!-- Panel Solar -->
+                <rect x="35" y="45" width="60" height="140" rx="6" fill="#0f172a" stroke="#334155" stroke-width="2" />
+                <rect x="42" y="53" width="46" height="124" rx="3" fill="#1d4ed8" />
+                <line x1="65" y1="53" x2="65" y2="177" stroke="#93c5fd" stroke-width="1" />
+                <line x1="42" y1="84" x2="88" y2="84" stroke="#93c5fd" stroke-width="1" />
+                <line x1="42" y1="115" x2="88" y2="115" stroke="#93c5fd" stroke-width="1" />
+                <line x1="42" y1="146" x2="88" y2="146" stroke="#93c5fd" stroke-width="1" />
+                <line x1="12" y1="22" x2="29" y2="39" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" />
+                <polygon points="31,41 23,39 29,33" fill="#f59e0b" />
+                <line x1="26" y1="14" x2="43" y2="31" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" />
+                <polygon points="45,33 37,31 43,25" fill="#f59e0b" />
+                <text x="103" y="48" font-family="JetBrains Mono, monospace" font-size="12" font-weight="bold" fill="#dc2626">+</text>
+                <text x="103" y="191" font-family="JetBrains Mono, monospace" font-size="13" font-weight="bold" fill="#1e293b">−</text>
+                <text x="65" y="205" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#0f172a">Panel Solar</text>
+                <text x="65" y="218" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#475569">(Ej. 6V / 1-2W)</text>
+
+                <!-- Amperímetro DC en Serie -->
+                <circle cx="200" cy="55" r="24" fill="#ffffff" stroke="#059669" stroke-width="2.5" />
+                <text x="200" y="60" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="16" font-weight="bold" fill="#059669">A</text>
+                <text x="200" y="21" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="600" fill="#0f172a">Amperímetro DC</text>
+                <text x="200" y="92" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#059669">(En Serie)</text>
+
+                <!-- Voltímetro DC en Paralelo -->
+                <circle cx="315" cy="115" r="24" fill="#ffffff" stroke="#2563eb" stroke-width="2.5" />
+                <text x="315" y="120" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="16" font-weight="bold" fill="#2563eb">V</text>
+                <text x="262" y="112" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="600" fill="#0f172a">Voltímetro</text>
+                <text x="262" y="125" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#2563eb">(Paralelo)</text>
+
+                <!-- Potenciómetro como resistencia variable -->
+                <rect x="413" y="78" width="24" height="74" rx="4" fill="#ffffff" stroke="#0f172a" stroke-width="2.2" />
+                <line x1="417" y1="92" x2="433" y2="92" stroke="#64748b" stroke-width="1.2" />
+                <line x1="417" y1="104" x2="433" y2="104" stroke="#64748b" stroke-width="1.2" />
+                <line x1="417" y1="116" x2="433" y2="116" stroke="#64748b" stroke-width="1.2" />
+                <line x1="417" y1="128" x2="433" y2="128" stroke="#64748b" stroke-width="1.2" />
+                <line x1="417" y1="140" x2="433" y2="140" stroke="#64748b" stroke-width="1.2" />
+                <polyline points="456,115 442,115" fill="none" stroke="#d97706" stroke-width="2.2" />
+                <polygon points="438,115 446,110 446,120" fill="#d97706" />
+                <polyline points="456,115 456,164 425,164" fill="none" stroke="#d97706" stroke-width="1.8" stroke-dasharray="3,2" />
+                <circle cx="425" cy="164" r="3" fill="#1e293b" />
+
+                <text x="466" y="86" font-family="Inter, sans-serif" font-size="10.5" font-weight="600" fill="#0f172a">Carga Variable</text>
+                <text x="466" y="100" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="600" fill="#d97706">Potenciómetro</text>
+                <text x="466" y="132" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#475569">Barrido:</text>
+                <text x="466" y="144" font-family="JetBrains Mono, monospace" font-size="8.5" font-weight="600" fill="#0f172a">Rmax → Rmin</text>
+                <text x="466" y="156" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#475569">(~0 Ω)</text>
+
+                <line x1="255" y1="175" x2="255" y2="190" stroke="#1e293b" stroke-width="2" />
+                <line x1="243" y1="190" x2="267" y2="190" stroke="#1e293b" stroke-width="2" />
+                <line x1="247" y1="195" x2="263" y2="195" stroke="#1e293b" stroke-width="1.8" />
+                <line x1="251" y1="200" x2="259" y2="200" stroke="#1e293b" stroke-width="1.5" />
+              </svg>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-[#e2e8f0] shadow-sm p-5">
+            <h3 class="text-sm font-bold text-slate-900 mb-3">Protocolo Experimental en 4 Pasos</h3>
+            <div class="space-y-3">
+              <div class="flex items-start gap-3">
+                <span class="w-6 h-6 rounded-lg bg-emerald-100 text-emerald-800 font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">01</span>
+                <div>
+                  <p class="text-xs font-semibold text-slate-800">Control de Irradiancia y Cero Sombras</p>
+                  <p class="text-xs text-slate-500">Ubica el panel en una zona despejada con inclinación fija, evitando cualquier sombra parcial sobre las celdas.</p>
+                </div>
+              </div>
+              <div class="flex items-start gap-3">
+                <span class="w-6 h-6 rounded-lg bg-emerald-100 text-emerald-800 font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">02</span>
+                <div>
+                  <p class="text-xs font-semibold text-slate-800">Montaje Serie-Paralelo</p>
+                  <p class="text-xs text-slate-500">Conecta el amperímetro DC en serie con la salida positiva, el voltímetro en paralelo y un potenciómetro o carga variable adecuada (pata central y un extremo, eligiendo un valor resistivo alto acorde a la potencia del panel para evitar daños).</p>
+                </div>
+              </div>
+              <div class="flex items-start gap-3">
+                <span class="w-6 h-6 rounded-lg bg-emerald-100 text-emerald-800 font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">03</span>
+                <div>
+                  <p class="text-xs font-semibold text-slate-800">Barrido Rápido de 15 Puntos (&lt; 10 min)</p>
+                  <p class="text-xs text-slate-500">Gira gradualmente el potenciómetro desde su resistencia máxima (<span class="font-mono font-semibold text-slate-700">R<sub>max</sub></span>, circuito casi abierto) hacia <span class="font-mono font-semibold text-slate-700">R<sub>min</sub> (~0 Ω)</span> en 2, 3 o hasta 4 horarios distintos del día.</p>
+                </div>
+              </div>
+              <div class="flex items-start gap-3">
+                <span class="w-6 h-6 rounded-lg bg-emerald-100 text-emerald-800 font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">04</span>
+                <div>
+                  <p class="text-xs font-semibold text-slate-800">Importación Excel/CSV y Análisis Multi-Sesión</p>
+                  <p class="text-xs text-slate-500">Carga hasta 4 tablas en la pestaña 2 para superponer las curvas <span class="font-mono">P(V)</span> y diagnosticar el punto óptimo MPPT.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tarjeta Académica del Equipo de Investigación y Desarrollo -->
+      <div class="bg-white rounded-2xl border border-[#e2e8f0] shadow-sm p-5 sm:p-6">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-4 border-b border-slate-100">
+          <div class="flex items-start gap-3">
+            <div class="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5">
+              <i data-lucide="users" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <span class="text-[11px] font-mono uppercase tracking-wider font-semibold text-emerald-700">
+                Créditos Académicos del Proyecto
+              </span>
+              <h3 class="text-base font-bold text-slate-900">Equipo de Investigación y Desarrollo</h3>
+              <p class="text-xs text-slate-500">
+                Facultad de Ingeniería Electrónica y Eléctrica (FIEE) — Universidad Nacional Mayor de San Marcos (UNMSM) · Curso de Métodos Numéricos
+              </p>
+            </div>
+          </div>
+          <span class="inline-flex items-center gap-1.5 self-start md:self-center text-[11px] font-mono px-3 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200">
+            <i data-lucide="graduation-cap" class="w-3.5 h-3.5 text-emerald-700"></i>
+            FIEE · UNMSM
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 mt-4">
+          <div class="flex items-center gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 hover:border-emerald-300 transition-colors">
+            <div class="w-9 h-9 rounded-lg bg-slate-900 text-emerald-400 font-mono text-xs font-bold flex items-center justify-center shrink-0">
+              DA
+            </div>
+            <div class="min-w-0">
+              <p class="text-xs sm:text-sm font-semibold text-slate-900 truncate">Danniel Astonitas</p>
+              <p class="text-[11px] text-slate-500 truncate">Investigador · FIEE UNMSM</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 hover:border-emerald-300 transition-colors">
+            <div class="w-9 h-9 rounded-lg bg-slate-900 text-emerald-400 font-mono text-xs font-bold flex items-center justify-center shrink-0">
+              JF
+            </div>
+            <div class="min-w-0">
+              <p class="text-xs sm:text-sm font-semibold text-slate-900 truncate">Joshuan Felipe</p>
+              <p class="text-[11px] text-slate-500 truncate">Investigador · FIEE UNMSM</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 hover:border-emerald-300 transition-colors">
+            <div class="w-9 h-9 rounded-lg bg-slate-900 text-emerald-400 font-mono text-xs font-bold flex items-center justify-center shrink-0">
+              BG
+            </div>
+            <div class="min-w-0">
+              <p class="text-xs sm:text-sm font-semibold text-slate-900 truncate">Bricman Gonzales</p>
+              <p class="text-[11px] text-slate-500 truncate">Investigador · FIEE UNMSM</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 hover:border-emerald-300 transition-colors">
+            <div class="w-9 h-9 rounded-lg bg-slate-900 text-emerald-400 font-mono text-xs font-bold flex items-center justify-center shrink-0">
+              RL
+            </div>
+            <div class="min-w-0">
+              <p class="text-xs sm:text-sm font-semibold text-slate-900 truncate">Renzo López</p>
+              <p class="text-[11px] text-slate-500 truncate">Investigador · FIEE UNMSM</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- PESTAÑA 2: CONFIGURACIÓN Y CARGA DE DATOS (SOPORTE 2 A 4 SESIONES)    -->
+    <!-- ===================================================================== -->
+    <section id="tab-data" class="tab-panel hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- Columna Izquierda: Configuración Libre + Gestión de Sesiones + Drag & Drop -->
+        <div class="lg:col-span-5 space-y-6">
+
+          <!-- Tarjeta de Configuración Libre del Ensayo y Sesiones Dinámicas -->
+          <div class="bg-white rounded-2xl border border-[#e2e8f0] shadow-sm p-5 sm:p-6">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h2 class="text-base font-bold text-slate-900">Configuración Libre del Ensayo</h2>
+                <p class="text-xs text-slate-500">Parámetros del panel y horarios de medición (2 a 4 tablas)</p>
+              </div>
+              <span id="session-counter-pill" class="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold">
+                2 / 4 Sesiones
+              </span>
+            </div>
+
+            <div class="space-y-3.5">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Modelo / Código del Panel Solar</label>
+                <input id="cfg-model" type="text" placeholder="Ej. Panel AK 150x85 Policristalino" oninput="syncConfig()"
+                  class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600 transition" />
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Potencia Nominal P<sub>nom</sub> (W)</label>
+                  <input id="cfg-pnom" type="number" step="any" min="0" placeholder="Ej. 1.8" oninput="syncConfig()"
+                    class="w-full px-3.5 py-2 text-sm font-mono rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600 transition" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Voltaje Nominal V<sub>nom</sub> (V)</label>
+                  <input id="cfg-vnom" type="number" step="any" min="0" placeholder="Ej. 6.0" oninput="syncConfig()"
+                    class="w-full px-3.5 py-2 text-sm font-mono rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600 transition" />
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Responsable / Laboratorio</label>
+                <input id="cfg-author" type="text" placeholder="Ej. Grupo Métodos Numéricos — FIEE UNMSM" oninput="syncConfig()"
+                  class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600 transition" />
+              </div>
+
+              <!-- Gestión Dinámica de Etiquetas / Horarios de Sesiones (2 por defecto, hasta 4 máximo) -->
+              <div class="pt-3 border-t border-slate-100">
+                <div class="flex items-center justify-between mb-2.5">
+                  <label class="text-xs font-bold text-slate-800">Sesiones / Horarios Activos</label>
+                  <button type="button" id="btn-add-session" onclick="addSession()"
+                    class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white text-xs font-semibold transition flex items-center gap-1.5 shadow-2xs">
+                    <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                    Agregar Sesión / Tabla (Máx. 4)
+                  </button>
+                </div>
+
+                <div id="session-labels-container" class="space-y-2">
+                  <!-- Inputs dinámicos para A, B, y opcionalmente C y D -->
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tarjeta Prominente Drag & Drop para Excel (.xlsx, .xls) y .csv -->
+          <div class="bg-white rounded-2xl border border-[#e2e8f0] shadow-sm p-5 sm:p-6">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h2 class="text-base font-bold text-slate-900">Importar Archivo Excel o CSV</h2>
+                <p class="text-xs text-slate-500">Autodetección de columnas Voltaje (V) y Corriente (I)</p>
+              </div>
+              <button onclick="downloadTemplateXLSX()"
+                class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-medium transition flex items-center gap-1.5 border border-slate-300">
+                <i data-lucide="download" class="w-3.5 h-3.5 text-emerald-700"></i>
+                Plantilla .xlsx (15 filas)
+              </button>
+            </div>
+
+            <!-- Selector de Destino Dinámico (A, B, C, D) -->
+            <div class="mb-3 flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+              <span class="text-xs font-semibold text-slate-700">Cargar en:</span>
+              <div id="upload-target-buttons" class="inline-flex flex-wrap rounded-lg bg-slate-200/80 p-0.5 gap-0.5">
+                <!-- Generado dinámicamente según sesiones activas -->
+              </div>
+            </div>
+
+            <!-- Zona Drag & Drop -->
+            <div id="drop-zone"
+              onclick="document.getElementById('file-upload-input').click()"
+              class="border-2 border-dashed border-slate-300 hover:border-emerald-500 bg-slate-50/70 hover:bg-emerald-50/40 rounded-2xl p-6 text-center cursor-pointer transition-all group">
+              <div class="w-12 h-12 rounded-2xl bg-white border border-slate-200 shadow-sm flex items-center justify-center mx-auto mb-3 text-emerald-600 group-hover:scale-105 transition-transform">
+                <i data-lucide="file-spreadsheet" class="w-6 h-6"></i>
+              </div>
+              <p class="text-sm font-semibold text-slate-800">
+                Arrastra tu archivo <span class="font-mono text-emerald-700">.xlsx</span>, <span class="font-mono text-emerald-700">.xls</span> o <span class="font-mono text-emerald-700">.csv</span> aquí
+              </p>
+              <p class="text-xs text-slate-500 mt-1">o haz clic para explorar en tu computadora / dispositivo</p>
+              <input id="file-upload-input" type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleFileInput(event)" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Columna Derecha: Tabla Interactiva Editable de 15+ Filas en Blanco -->
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-[#e2e8f0] shadow-sm p-5 sm:p-6 flex flex-col">
+          <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
+            <!-- Pestañas dinámicas de edición de tabla (A, B, C, D) -->
+            <div id="editor-session-tabs" class="flex flex-wrap items-center gap-1.5">
+              <!-- Generado dinámicamente -->
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button onclick="addTableRow()" title="Agregar fila"
+                class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition">
+                + Fila
+              </button>
+              <button onclick="sortCurrentSession()" title="Ordenar por Voltaje creciente"
+                class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition">
+                Ordenar V ↑
+              </button>
+              <button onclick="clearCurrentSession()" title="Limpiar tabla actual"
+                class="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-medium transition">
+                Limpiar
+              </button>
+            </div>
+          </div>
+
+          <!-- Resumen Rápido en Tiempo Real -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 my-4">
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+              <p class="text-[11px] text-slate-500">Muestras Válidas</p>
+              <p id="stat-valid-count" class="text-base font-mono font-bold text-slate-900 mt-0.5">0 / 15</p>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+              <p class="text-[11px] text-slate-500">Voltaje Máx (V<sub>oc</sub>)</p>
+              <p id="stat-max-v" class="text-base font-mono font-bold text-slate-900 mt-0.5">— V</p>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+              <p class="text-[11px] text-slate-500">Corriente Máx (I<sub>sc</sub>)</p>
+              <p id="stat-max-i" class="text-base font-mono font-bold text-slate-900 mt-0.5">— A</p>
+            </div>
+            <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200">
+              <p class="text-[11px] text-emerald-700 font-medium">Pico Discreto P<sub>max</sub></p>
+              <p id="stat-max-p" class="text-base font-mono font-bold text-emerald-800 mt-0.5">— W</p>
+            </div>
+          </div>
+
+          <!-- Tabla Editable -->
+          <div class="overflow-x-auto border border-slate-200 rounded-xl flex-1 max-h-[440px]">
+            <table class="w-full text-left border-collapse">
+              <thead class="bg-slate-100 sticky top-0 z-10 border-b border-slate-200 text-[11px] font-mono uppercase text-slate-600">
+                <tr>
+                  <th class="py-2.5 px-3 w-12 text-center">#</th>
+                  <th class="py-2.5 px-3">Voltaje V (V)</th>
+                  <th class="py-2.5 px-3">Corriente I (A)</th>
+                  <th class="py-2.5 px-3">Potencia P = V·I (W)</th>
+                  <th class="py-2.5 px-3 w-12 text-center">Acción</th>
+                </tr>
+              </thead>
+              <tbody id="data-table-body" class="divide-y divide-slate-100 text-sm font-mono">
+                <!-- Generado dinámicamente -->
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Barra Inferior de Exportación y Procesamiento -->
+          <div class="mt-4 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="exportSessionXLSX()"
+                class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold transition flex items-center gap-1.5">
+                Exportar Sesión (.xlsx)
+              </button>
+              <button onclick="exportAllSessionsXLSX()"
+                class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold transition flex items-center gap-1.5">
+                Exportar Todas (.xlsx)
+              </button>
+              <button onclick="exportSessionCSV()"
+                class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold transition flex items-center gap-1.5">
+                Exportar .csv
+              </button>
+            </div>
+
+            <button onclick="runFullNumericalAnalysis()"
+              class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition flex items-center gap-2">
+              Calcular Interpolación y MPPT
+              <i data-lucide="arrow-right" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- PESTAÑA 3: INTERPOLACIÓN NUMÉRICA (CON ECUACIÓN FINAL EN CADA MÉTODO) -->
+    <!-- ===================================================================== -->
+    <section id="tab-interp" class="tab-panel hidden space-y-6">
+
+      <!-- Aviso si no hay datos suficientes -->
+      <div id="interp-empty-state" class="bg-white rounded-2xl border border-[#e2e8f0] shadow-sm p-10 text-center max-w-xl mx-auto">
+        <div class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-500 flex items-center justify-center mx-auto mb-4">
+          <i data-lucide="line-chart" class="w-7 h-7"></i>
+        </div>
+        <h3 class="text-base font-bold text-slate-900">Aún no hay muestras experimentales cargadas</h3>
+        <p class="text-xs sm:text-sm text-slate-500 mt-1.5">
+          Ingresa o sube al menos <span class="font-mono font-semibold text-slate-800">3 puntos válidos (V, I)</span> en la pestaña <span class="font-semibold">Configuración y Carga de Datos</span> para reconstruir las curvas analíticas y obtener las ecuaciones de cada método.
+        </p>
+        <button onclick="switchTab('tab-data')" class="mt-5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold transition">
+          Ir a Carga de Datos
+        </button>
+      </div>
+
+      <!-- Contenido Activo de Interpolación -->
+      <div id="interp-content" class="hidden space-y-6">
+
+        <!-- Barra de Controles de Visualización Dinámica (A, B, C, D o Superponer Todas) -->
+        <div class="bg-white rounded-2xl border border-[#e2e8f0] shadow-sm p-4 sm:p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div id="interp-session-selector" class="flex flex-wrap items-center gap-1.5">
+              <!-- Botones dinámicos para cada sesión activa + "Superponer Todas" -->
+            </div>
+
+            <span id="interp-degree-badge" class="text-xs font-mono px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200">
+              Grado n = 0
+            </span>
+          </div>
+
+          <!-- Casillas rápidas para activar/desactivar cada curva en Plotly -->
+          <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 text-xs">
+            <span class="font-semibold text-slate-600 mr-1">Curvas visibles en gráfica:</span>
+            <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 cursor-pointer select-none hover:border-slate-400 transition">
+              <input type="checkbox" id="chk-trace-points" checked onchange="renderInterpolationTab()" class="accent-slate-800 rounded" />
+              <span class="font-medium text-slate-700">Puntos Experimentales</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 cursor-pointer select-none hover:border-emerald-400 transition">
+              <input type="checkbox" id="chk-trace-spline" checked onchange="renderInterpolationTab()" class="accent-emerald-600 rounded" />
+              <span class="font-medium text-slate-700">Splines Cúbicos</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 cursor-pointer select-none hover:border-indigo-400 transition">
+              <input type="checkbox" id="chk-trace-lagrange" checked onchange="renderInterpolationTab()" class="accent-indigo-600 rounded" />
+              <span class="font-medium text-slate-700">Lagrange</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 cursor-pointer select-none hover:border-purple-400 transition">
+              <input type="checkbox" id="chk-trace-newton" checked onchange="renderInterpolationTab()" class="accent-purple-600 rounded" />
+              <span class="font-medium text-slate-700">Dif. Divididas Newton</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 cursor-pointer select-none hover:border-rose-400 transition">
+              <input type="checkbox" id="chk-trace-vandermonde" onchange="renderInterpolationTab()" class="accent-rose-600 rounded" />
+              <span class="font-medium text-slate-700">Vandermonde</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Gráfica Principal Plotly.js -->
+        <div class="bg-white rounded-2xl border border-[#e2e8f0] shadow-sm p-4 sm:p-6">
+          <div class="mb-2">
+            <h2 class="text-base font-bold text-slate-900">Reconstrucción Continua de la Curva Característica P(V)</h2>
+            <p class="text-xs text-slate-500">Contraste visual entre Splines Cúbicos Naturales (C²), Lagrange, Diferencias Divididas de Newton y Vandermonde</p>
+          </div>
+          <div id="plotly-interp-chart" class="w-full h-[430px]"></div>
+        </div>
+
+        <!-- Selector de Sesión para Ecuaciones cuando está en modo Superponer Todas -->
+        <div id="compare-eq-note" class="hidden bg-slate-900 text-white rounded-2xl p-4 text-xs flex flex-wrap items-center justify-between gap-3 shadow-sm">
+          <div class="flex items-center gap-2">
+            <i data-lucide="layers" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+            <span>Modo <strong>Superponer Todas</strong> activo. Mostrando debajo las ecuaciones explícitas de:</span>
+          </div>
+          <div id="eq-session-pills" class="flex flex-wrap items-center gap-1.5">
+            <!-- Selector rápido para inspeccionar las ecuaciones de A, B, C o D sin salir del modo superpuesto -->
+          </div>
+        </div>
+
+        <!-- Grid 2x2 de Tarjetas con Ecuación Final Explícita para cada Método -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+          <!-- 1. MATRIZ DE VANDERMONDE -->
+          <div class="bg-white rounded-2xl border border-[#e2e8f0] shadow-sm p-5 sm:p-6 flex flex-col justify-between space-y-4">
+            <div>
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <span class="text-[11px] font-mono uppercase font-semibold text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">Método 01 · Enfoque Matricial</span>
+                  <h3 class="text-base font-bold text-slate-900 mt-1">Matriz de Vandermonde</h3>
+                </div>
+                <div class="text-right">
+                  <span class="block text-[10px] text-slate-400 uppercase font-mono">Condicionamiento κ(V)</span>
+                  <span id="vand-cond" class="text-xs font-mono font-bold text-rose-700">—</span>
+                </div>
+              </div>
+
+              <p class="text-xs text-slate-500 mt-2">
+                Resuelve <span class="font-mono text-slate-700">V·a = p</span> mediante eliminación gaussiana con pivoteo parcial. Valores altos de <span class="font-mono">κ(V)</span> evidencian mal condicionamiento numérico en grados altos.
+              </p>
+
+              <!-- Ecuación Final Explícita de Vandermonde -->
+              <div class="mt-4 rounded-xl bg-slate-50 border border-slate-200 p-3.5">
+                <div class="flex items-center justify-between mb-1.5">
+                  <span class="text-[11px] font-mono font-semibold uppercase tracking-wide text-slate-700">
+                    Ecuación Final P<sub>Vand</sub>(V)
+                  </span>
+                  <button onclick="copyLatex('vandermonde')" class="text-[11px] font-medium text-emerald-700 hover:text-emerald-800 bg-white px-2.5 py-1 rounded-lg border border-slate-200 shadow-2xs transition">
+                    Copiar LaTeX
+                  </button>
+                </div>
+                <div id="eq-vandermonde" class="text-sm text-slate-900 overflow-x-auto"></div>
+              </div>
+            </div>
+
+            <div>
+              <p class="text-[11px] font-mono font-semibold text-slate-500 uppercase mb-1.5">Vector Solución de Coeficientes (a₀ ... aₙ)</p>
+              <div id="vand-coeffs-box" class="max-h-28 overflow-y-auto rounded-xl bg-slate-900 text-slate-200 p-3 text-xs font-mono leading-relaxed"></div>
+            </div>
+          </div>
+
+          <!-- 2. POLINOMIO DE LAGRANGE -->
+          <div class="bg-white rounded-2xl border border-[#e2e8f0] shadow-sm p-5 sm:p-6 flex flex-col justify-between space-y-4">
+            <div>
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <span class="text-[11px] font-mono uppercase font-semibold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200">Método 02 · Bases Polinomiales</span>
+                  <h3 class="text-base font-bold text-slate-900 mt-1">Polinomio Interpolador de Lagrange</h3>
+                </div>
+                <span class="text-xs font-mono text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">Forma Canónica</span>
+              </div>
+
+              <p class="text-xs text-slate-500 mt-2">
+                Construye la combinación lineal <span class="font-mono text-slate-700">∑ Pᵢ·Lᵢ(V)</span> y expande algebraicamente todos los productos para obtener el polinomio simplificado término a término.
+              </p>
+
+              <div class="mt-4 rounded-xl bg-slate-50 border border-slate-200 p-3.5">
+                <div class="flex items-center justify-between mb-1.5">
+                  <span class="text-[11px] font-mono font-semibold uppercase tracking-wide text-slate-700">
+                    Ecuación Polinomial Canónica Final P<sub>Lag</sub>(V)
+                  </span>
+                  <button onclick="copyLatex('lagrange')" class="text-[11px] font-medium text-emerald-700 hover:text-emerald-800 bg-white px-2.5 py-1 rounded-lg border border-slate-200 shadow-2xs transition">
+                    Copiar LaTeX
+                  </button>
+                </div>
+                <div id="eq-lagrange" class="text-sm text-slate-900 overflow-x-auto"></div>
+              </div>
+            </div>
+
+            <div>
+              <p class="text-[11px] font-mono font-semibold text-slate-500 uppercase mb-1.5">Pesos de Bases Cardinales Pᵢ / ∏(Vᵢ − Vⱼ)</p>
+              <div id="lagrange-weights-box" class="max-h-28 overflow-y-auto rounded-xl bg-slate-900 text-slate-200 p-3 text-xs font-mono leading-relaxed"></div>
+            </div>
+          </div>
+
+          <!-- 3. DIFERENCIAS DIVIDIDAS DE NEWTON -->
+          <div class="bg-white rounded-2xl border border-[#e2e8f0] shadow-sm p-5 sm:p-6 flex flex-col justify-between space-y-4">
+            <div>
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <span class="text-[11px] font-mono uppercase font-semibold text-purple-700 bg-purple-50 px-2 py-0.5 rounded border border-purple-200">Método 03 · Progresivo</span>
+                  <h3 class="text-base font-bold text-slate-900 mt-1">Diferencias Divididas de Newton</h3>
+                </div>
+                <span class="text-xs font-mono text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">Factorizada + Expandida</span>
+              </div>
+
+              <p class="text-xs text-slate-500 mt-2">
+                Obtiene los coeficientes <span class="font-mono text-slate-700">bₖ = f[V₀, …, Vₖ]</span> de la diagonal superior de la tabla triangular, generando tanto la forma anidada de Newton como su expansión polinomial.
+              </p>
+
+              <div class="mt-3 rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-3">
+                <div>
+                  <div class="flex items-center justify-between mb-1">
+                    <span class="text-[11px] font-mono font-semibold uppercase tracking-wide text-purple-800">
+                      1) Ecuación de Newton Factorizada P<sub>New</sub>(V)
+                    </span>
+                    <button onclick="copyLatex('newtonFactorized')" class="text-[11px] font-medium text-emerald-700 hover:text-emerald-800 bg-white px-2.5 py-1 rounded-lg border border-slate-200 shadow-2xs transition">
+                      Copiar LaTeX
+                    </button>
+                  </div>
+                  <div id="eq-newton-fact" class="text-sm text-slate-900 overflow-x-auto"></div>
+                </div>
+
+                <div class="pt-2.5 border-t border-slate-200/80">
+                  <div class="flex items-center justify-between mb-1">
+                    <span class="text-[11px] font-mono font-semibold uppercase tracking-wide text-slate-700">
+                      2) Ecuación Polinomial Expandida Final
+                    </span>
+                    <button onclick="copyLatex('newtonExpanded')" class="text-[11px] font-medium text-emerald-700 hover:text-emerald-800 bg-white px-2.5 py-1 rounded-lg border border-slate-200 shadow-2xs transition">
+                      Copiar LaTeX
+                    </button>
+                  </div>
+                  <div id="eq-newton-exp" class="text-sm text-slate-900 overflow-x-auto"></div>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <p class="text-[11px] font-mono font-semibold text-slate-500 uppercase mb-1.5">Tabla Triangular de Diferencias Divididas (Diagonal Principal)</p>
+              <div id="newton-table-box" class="max-h-36 overflow-auto rounded-xl border border-slate-200 text-xs font-mono"></div>
+            </div>
+          </div>
+
+          <!-- 4. SPLINES CÚBICOS NATURALES -->
+          <div class="bg-white rounded-2xl border border-[#e2e8f0] shadow-sm p-5 sm:p-6 flex flex-col justify-between space-y-4">
+            <div>
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <span class="text-[11px] font-mono uppercase font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">Método 04 · Segmentario C²</span>
+                  <h3 class="text-base font-bold text-slate-900 mt-1">Splines Cúbicos Naturales</h3>
+                </div>
+                <span class="text-xs font-mono text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">Sin Oscilación de Runge</span>
+              </div>
+
+              <p class="text-xs text-slate-500 mt-2">
+                Ajusta un polinomio cúbico <span class="font-mono text-slate-700">Sᵢ(V)</span> en cada subintervalo <span class="font-mono text-slate-700">[Vᵢ, Vᵢ₊₁]</span> con frontera natural <span class="font-mono text-slate-700">S''(V₀)=S''(Vₙ)=0</span>.
+              </p>
+
+              <div class="mt-3 rounded-xl bg-slate-50 border border-slate-200 p-3.5">
+                <div class="flex items-center justify-between mb-1.5">
+                  <span class="text-[11px] font-mono font-semibold uppercase tracking-wide text-emerald-800">
+                    Ecuaciones Finales por Tramos Sᵢ(V)
+                  </span>
+                  <button onclick="copyLatex('splines')" class="text-[11px] font-medium text-emerald-700 hover:text-emerald-800 bg-white px-2.5 py-1 rounded-lg border border-slate-200 shadow-2xs transition">
+                    Copiar LaTeX
+                  </button>
+                </div>
+                <div id="eq-splines" class="max-h-44 overflow-y-auto text-xs sm:text-sm text-slate-900 pr-1"></div>
+              </div>
+            </div>
+
+            <div>
+              <p class="text-[11px] font-mono font-semibold text-slate-500 uppercase mb-1.5">Coeficientes Cúbicos (aᵢ, bᵢ, cᵢ, dᵢ) por Subintervalo</p>
+              <div id="splines-table-box" class="max-h-36 overflow-auto rounded-xl border border-slate-200 text-xs font-mono"></div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- PESTAÑA 4: CÁLCULO MPPT Y DIAGNÓSTICO FOTOVOLTAICO                    -->
+    <!-- ===================================================================== -->
+    <section id="tab-mppt" class="tab-panel hidden space-y-6">
+
+      <!-- Estado vacío -->
+      <div id="mppt-empty-state" class="bg-white rounded-2xl border border-[#e2e8f0] shadow-sm p-10 text-center max-w-xl mx-auto">
+        <div class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-500 flex items-center justify-center mx-auto mb-4">
+          <i data-lucide="zap" class="w-7 h-7"></i>
+        </div>
+        <h3 class="text-base font-bold text-slate-900">Sin datos para estimar el Punto de Máxima Potencia</h3>
+        <p class="text-xs sm:text-sm text-slate-500 mt-1.5">
+          Carga tus mediciones experimentales en la pestaña <span class="font-semibold">Configuración y Carga de Datos</span> para resolver <span class="font-mono">dP/dV = 0</span> mediante Bisección, Newton-Raphson y Secante.
+        </p>
+        <button onclick="switchTab('tab-data')" class="mt-5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold transition">
+          Ir a Carga de Datos
+        </button>
+      </div>
+
+      <!-- Contenido Activo MPPT -->
+      <div id="mppt-content" class="hidden space-y-6">
+
+        <!-- Tabla Comparativa Global Multi-Sesión (2, 3 o 4 Sesiones Activas) -->
+        <div class="bg-white rounded-2xl border border-[#e2e8f0] shadow-sm p-5 sm:p-6">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Resumen Comparativo Global MPPT por Horario / Sesión</h2>
+              <p class="text-xs text-slate-500">Contraste directo de parámetros óptimos (V<sub>mpp</sub>, I<sub>mpp</sub>, P<sub>max</sub>, R<sub>mpp</sub> y aprovechamiento) en todas las sesiones activas</p>
+            </div>
+            <span class="text-xs font-mono px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700">Modelo: Spline Cúbico + Newton-Raphson</span>
+          </div>
+
+          <div class="overflow-x-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead class="bg-slate-100 border-b border-slate-200 text-[11px] font-mono uppercase text-slate-600">
+                <tr>
+                  <th class="py-2.5 px-3.5">Sesión / Horario</th>
+                  <th class="py-2.5 px-3.5">Muestras</th>
+                  <th class="py-2.5 px-3.5">V<sub>mpp</sub> (V)</th>
+                  <th class="py-2.5 px-3.5">I<sub>mpp</sub> (A)</th>
+                  <th class="py-2.5 px-3.5">Potencia P<sub>max</sub> (W)</th>
+                  <th class="py-2.5 px-3.5">Carga R<sub>mpp</sub> (Ω)</th>
+                  <th class="py-2.5 px-3.5">% de P<sub>nom</sub></th>
+                </tr>
+              </thead>
+              <tbody id="global-mppt-tbody" class="divide-y divide-slate-100 font-mono">
+                <!-- Renderizado dinámicamente para las sesiones activas (A, B, C, D) -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Parámetros de Búsqueda de Raíces y Selector de Sesión Detallada -->
+        <div class="bg-white rounded-2xl border border-[#e2e8f0] shadow-sm p-5">
+          <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-100">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-semibold text-slate-500">Detalle de raíces para:</span>
+              <div id="mppt-session-buttons" class="flex flex-wrap items-center gap-1.5">
+                <!-- Botones dinámicos A, B, C, D -->
+              </div>
+            </div>
+
+            <div class="text-xs font-mono text-slate-600 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200">
+              Condición Crítica: <span class="font-bold text-emerald-700">f(V) = S'(V) = 0</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 mt-4">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Intervalo Bisección a (V)</label>
+              <input id="root-a" type="number" step="0.1"
+                class="w-full px-3 py-1.5 text-xs font-mono rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:border-emerald-600 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Intervalo Bisección b (V)</label>
+              <input id="root-b" type="number" step="0.1"
+                class="w-full px-3 py-1.5 text-xs font-mono rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:border-emerald-600 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Inicial Newton V₀ (V)</label>
+              <input id="root-v0" type="number" step="0.1"
+                class="w-full px-3 py-1.5 text-xs font-mono rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:border-emerald-600 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tolerancia ε<sub>r</sub> (%)</label>
+              <input id="root-tol" type="number" step="any" value="0.0001"
+                class="w-full px-3 py-1.5 text-xs font-mono rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:border-emerald-600 focus:outline-none" />
+            </div>
+            <div class="col-span-2 sm:col-span-1 flex items-end">
+              <button onclick="recalculateRoots()"
+                class="w-full py-1.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition shadow-sm h-[32px]">
+                Recalcular Raíces
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tarjetas Comparativas de los 3 Algoritmos de Raíces -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <!-- Bisección -->
+          <div class="bg-white rounded-2xl border border-[#e2e8f0] shadow-sm p-5">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-bold text-slate-900">1. Método de Bisección</span>
+              <span id="bis-iter-badge" class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-700">0 iter</span>
+            </div>
+            <div class="space-y-2 text-xs">
+              <div class="flex justify-between py-1 border-b border-slate-100">
+                <span class="text-slate-500">Voltaje Óptimo (V<sub>mpp</sub>):</span>
+                <span id="bis-vmpp" class="font-mono font-bold text-slate-900">— V</span>
+              </div>
+              <div class="flex justify-between py-1 border-b border-slate-100">
+                <span class="text-slate-500">Corriente Óptima (I<sub>mpp</sub>):</span>
+                <span id="bis-impp" class="font-mono font-semibold text-slate-800">— A</span>
+              </div>
+              <div class="flex justify-between py-1 border-b border-slate-100">
+                <span class="text-slate-500">Potencia Máxima (P<sub>max</sub>):</span>
+                <span id="bis-pmax" class="font-mono font-bold text-emerald-700">— W</span>
+              </div>
+              <div class="flex justify-between py-1 border-b border-slate-100">
+                <span class="text-slate-500">Resistencia Óptima (R<sub>mpp</sub>):</span>
+                <span id="bis-rmpp" class="font-mono font-semibold text-slate-800">— Ω</span>
+              </div>
+              <div class="flex justify-between pt-1">
+                <span class="text-slate-500">Error Relativo Final:</span>
+                <span id="bis-err" class="font-mono text-slate-600">— %</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Newton-Raphson -->
+          <div class="bg-white rounded-2xl border-2 border-emerald-500/40 shadow-sm p-5 relative">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-bold text-slate-900">2. Newton-Raphson</span>
+              <span id="nr-iter-badge" class="text-[11px] font-mono px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold">0 iter</span>
+            </div>
+            <div class="space-y-2 text-xs">
+              <div class="flex justify-between py-1 border-b border-slate-100">
+                <span class="text-slate-500">Voltaje Óptimo (V<sub>mpp</sub>):</span>
+                <span id="nr-vmpp" class="font-mono font-bold text-slate-900">— V</span>
+              </div>
+              <div class="flex justify-between py-1 border-b border-slate-100">
+                <span class="text-slate-500">Corriente Óptima (I<sub>mpp</sub>):</span>
+                <span id="nr-impp" class="font-mono font-semibold text-slate-800">— A</span>
+              </div>
+              <div class="flex justify-between py-1 border-b border-slate-100">
+                <span class="text-slate-500">Potencia Máxima (P<sub>max</sub>):</span>
+                <span id="nr-pmax" class="font-mono font-bold text-emerald-700">— W</span>
+              </div>
+              <div class="flex justify-between py-1 border-b border-slate-100">
+                <span class="text-slate-500">Resistencia Óptima (R<sub>mpp</sub>):</span>
+                <span id="nr-rmpp" class="font-mono font-semibold text-slate-800">— Ω</span>
+              </div>
+              <div class="flex justify-between pt-1">
+                <span class="text-slate-500">Error Relativo Final:</span>
+                <span id="nr-err" class="font-mono text-emerald-700 font-semibold">— %</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Secante -->
+          <div class="bg-white rounded-2xl border border-[#e2e8f0] shadow-sm p-5">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-bold text-slate-900">3. Método de la Secante</span>
+              <span id="sec-iter-badge" class="text-[11px] font-mono px-2 py-0.5 rounded bg-sky-100 text-sky-800">0 iter</span>
+            </div>
+            <div class="space-y-2 text-xs">
+              <div class="flex justify-between py-1 border-b border-slate-100">
+                <span class="text-slate-500">Voltaje Óptimo (V<sub>mpp</sub>):</span>
+                <span id="sec-vmpp" class="font-mono font-bold text-slate-900">— V</span>
+              </div>
+              <div class="flex justify-between py-1 border-b border-slate-100">
+                <span class="text-slate-500">Corriente Óptima (I<sub>mpp</sub>):</span>
+                <span id="sec-impp" class="font-mono font-semibold text-slate-800">— A</span>
+              </div>
+              <div class="flex justify-between py-1 border-b border-slate-100">
+                <span class="text-slate-500">Potencia Máxima (P<sub>max</sub>):</span>
+                <span id="sec-pmax" class="font-mono font-bold text-emerald-700">— W</span>
+              </div>
+              <div class="flex justify-between py-1 border-b border-slate-100">
+                <span class="text-slate-500">Resistencia Óptima (R<sub>mpp</sub>):</span>
+                <span id="sec-rmpp" class="font-mono font-semibold text-slate-800">— Ω</span>
+              </div>
+              <div class="flex justify-between pt-1">
+                <span class="text-slate-500">Error Relativo Final:</span>
+                <span id="sec-err" class="font-mono text-slate-600">— %</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Diagnóstico Fotovoltaico + Gráfica de Convergencia -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <!-- Diagnóstico -->
+          <div class="lg:col-span-5 bg-white rounded-2xl border border-[#e2e8f0] shadow-sm p-5 sm:p-6 flex flex-col justify-between">
+            <div>
+              <span class="text-[11px] font-mono uppercase font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
+                Diagnóstico de Rendimiento
+              </span>
+              <h3 class="text-base font-bold text-slate-900 mt-2">Estado Operativo del Módulo</h3>
+              <p id="diag-module-info" class="text-xs text-slate-500 mt-0.5">Módulo: No especificado</p>
+
+              <div class="mt-4 p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="text-slate-600 font-medium">Aprovechamiento vs Nominal:</span>
+                  <span id="diag-efficiency" class="font-mono font-bold text-slate-900">— %</span>
+                </div>
+                <div class="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
+                  <div id="diag-efficiency-bar" class="bg-emerald-600 h-2 rounded-full transition-all" style="width: 0%"></div>
+                </div>
+                <p id="diag-status-text" class="text-xs text-slate-600 leading-relaxed">
+                  Configura la potencia nominal en la Pestaña 2 para evaluar el porcentaje de rendimiento real.
+                </p>
+              </div>
+            </div>
+
+            <div id="diag-shift-box" class="mt-4 pt-4 border-t border-slate-100 text-xs text-slate-600">
+              <p class="font-semibold text-slate-800 mb-1">Variación Horaria Multi-Sesión:</p>
+              <p id="diag-shift-text">Carga 2 o más sesiones para comparar el desplazamiento dinámico del punto óptimo.</p>
+            </div>
+          </div>
+
+          <!-- Gráfica de Convergencia -->
+          <div class="lg:col-span-7 bg-white rounded-2xl border border-[#e2e8f0] shadow-sm p-5 sm:p-6">
+            <h3 class="text-base font-bold text-slate-900">Velocidad de Convergencia de Raíces (Error Relativo %)</h3>
+            <p class="text-xs text-slate-500 mb-2">Comparación logarítmica entre convergencia lineal (Bisección), superlineal (Secante) y cuadrática (Newton-Raphson)</p>
+            <div id="plotly-convergence-chart" class="w-full h-[270px]"></div>
+          </div>
+        </div>
+
+        <!-- Tabla Detallada de Iteraciones -->
+        <div class="bg-white rounded-2xl border border-[#e2e8f0] shadow-sm p-5 sm:p-6">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">Tabla Detallada de Iteraciones</h3>
+              <p class="text-xs text-slate-500">Trazabilidad numérica paso a paso para validación de resultados</p>
+            </div>
+            <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
+              <button onclick="switchIterTable('NR')" id="iter-tab-NR" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-2xs transition">Newton-Raphson</button>
+              <button onclick="switchIterTable('BIS')" id="iter-tab-BIS" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">Bisección</button>
+              <button onclick="switchIterTable('SEC')" id="iter-tab-SEC" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">Secante</button>
+            </div>
+          </div>
+          <div id="iter-table-container" class="overflow-x-auto max-h-[340px] border border-slate-200 rounded-xl"></div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Pie de Página -->
+  <footer class="bg-white border-t border-[#e2e8f0] py-4 mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <span>Plataforma Abierta de Caracterización y Diagnóstico Fotovoltaico — FIEE UNMSM (Métodos Numéricos)</span>
+      <span class="font-mono text-slate-500 text-center sm:text-right">Autores: D. Astonitas · J. Felipe · B. Gonzales · R. López</span>
+    </div>
+  </footer>
+
+  <!-- ======================================================================= -->
+  <!-- LÓGICA MATEMÁTICA, GESTIÓN DE SESIONES Y RENDERIZADO                    -->
+  <!-- ======================================================================= -->
+  <script>
+    // Paleta visual institucional por sesión (A: Esmeralda, B: Azul, C: Ámbar/Naranja, D: Violeta)
+    const SESSION_META = {
+      A: {
+        key: 'A',
+        defaultLabel: 'Sesión A',
+        placeholder: 'Ej. 09:00 a.m.',
+        dotClass: 'bg-emerald-400',
+        badgeBg: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+        primaryColor: '#059669',
+        secondaryColor: '#047857',
+        removable: false
+      },
+      B: {
+        key: 'B',
+        defaultLabel: 'Sesión B',
+        placeholder: 'Ej. 11:00 a.m.',
+        dotClass: 'bg-sky-400',
+        badgeBg: 'bg-sky-50 text-sky-800 border-sky-200',
+        primaryColor: '#0284c7',
+        secondaryColor: '#0369a1',
+        removable: false
+      },
+      C: {
+        key: 'C',
+        defaultLabel: 'Sesión C',
+        placeholder: 'Ej. 01:00 p.m.',
+        dotClass: 'bg-amber-400',
+        badgeBg: 'bg-amber-50 text-amber-800 border-amber-200',
+        primaryColor: '#d97706',
+        secondaryColor: '#b45309',
+        removable: true
+      },
+      D: {
+        key: 'D',
+        defaultLabel: 'Sesión D',
+        placeholder: 'Ej. 03:00 p.m.',
+        dotClass: 'bg-purple-400',
+        badgeBg: 'bg-purple-50 text-purple-800 border-purple-200',
+        primaryColor: '#7c3aed',
+        secondaryColor: '#6d28d9',
+        removable: true
+      }
+    };
+
+    const ALL_POSSIBLE_KEYS = ['A', 'B', 'C', 'D'];
+
+    // Estado global limpio (arranca con 2 sesiones A y B, 15 filas vacías cada una)
+    const state = {
+      config: {
+        model: '',
+        pnom: '',
+        vnom: '',
+        author: ''
+      },
+      activeSessionKeys: ['A', 'B'],
+      sessionLabels: {
+        A: '',
+        B: '',
+        C: '',
+        D: ''
+      },
+      sessions: {
+        A: Array.from({ length: 15 }, () => ({ v: '', i: '' })),
+        B: Array.from({ length: 15 }, () => ({ v: '', i: '' })),
+        C: Array.from({ length: 15 }, () => ({ v: '', i: '' })),
+        D: Array.from({ length: 15 }, () => ({ v: '', i: '' }))
+      },
+      activeEditorSession: 'A',
+      uploadTarget: 'A',
+      interpView: 'A',
+      eqInspectSession: 'A',
+      mpptSession: 'A',
+      activeIterTab: 'NR',
+      computed: { A: null, B: null, C: null, D: null },
+      latestLatex: {
+        vandermonde: '',
+        lagrange: '',
+        newtonFactorized: '',
+        newtonExpanded: '',
+        splines: ''
+      },
+      lastRootResults: null
+    };
+
+    function getSessionDisplayName(key) {
+      const custom = (state.sessionLabels[key] || '').trim();
+      return custom || SESSION_META[key].defaultLabel;
+    }
+
+    // -------------------------------------------------------------------------
+    // UTILIDADES DE NOTIFICACIÓN Y FORMATEO MATEMÁTICO
+    // -------------------------------------------------------------------------
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = {
+        success: 'bg-slate-900 text-white border-emerald-500',
+        error: 'bg-rose-950 text-white border-rose-500',
+        info: 'bg-slate-900 text-white border-slate-700'
+      };
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl border-l-4 shadow-lg text-xs font-medium flex items-center gap-2.5 transition-all ${colors[type] || colors.info}`;
+      toast.innerHTML = `<span>${message}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => toast.remove(), 300);
+      }, 3500);
+    }
+
+    function fmtNum(val, decimals = 6) {
+      if (!Number.isFinite(val)) return '0';
+      if (Math.abs(val) === 0) return '0';
+      if (Math.abs(val) < 1e-4 || Math.abs(val) >= 1e5) {
+        return val.toExponential(4);
+      }
+      return Number(val.toFixed(decimals)).toString();
+    }
+
+    function fmtLatexCoeff(c, decimals = 5) {
+      if (!Number.isFinite(c) || Math.abs(c) < 1e-13) return '0';
+      const absVal = Math.abs(c);
+      if (absVal < 1e-3 || absVal >= 1e5) {
+        const [mant, exp] = c.toExponential(4).split('e');
+        return `${mant} \\times 10^{${parseInt(exp, 10)}}`;
+      }
+      return Number(c.toFixed(decimals)).toString();
+    }
+
+    function buildPolynomialLatex(coeffs, varName = 'V') {
+      const terms = [];
+      for (let k = coeffs.length - 1; k >= 0; k--) {
+        const c = coeffs[k];
+        if (!Number.isFinite(c) || Math.abs(c) < 1e-13) continue;
+        const sign = c < 0 ? '-' : '+';
+        const magStr = fmtLatexCoeff(Math.abs(c), 5);
+        let varPart = '';
+        if (k === 1) varPart = varName;
+        else if (k > 1) varPart = `${varName}^{${k}}`;
+
+        if (terms.length === 0) {
+          terms.push(`${c < 0 ? '-' : ''}${magStr}${varPart}`);
+        } else {
+          terms.push(` ${sign} ${magStr}${varPart}`);
+        }
+      }
+      return terms.length > 0 ? terms.join('') : '0';
+    }
+
+    // -------------------------------------------------------------------------
+    // GESTIÓN DINÁMICA DE SESIONES (2 A 4 MÁXIMO)
+    // -------------------------------------------------------------------------
+    function addSession() {
+      if (state.activeSessionKeys.length >= 4) {
+        showToast('Ya alcanzaste el máximo de 4 sesiones/tablas permitidas.', 'error');
+        return;
+      }
+      const nextKey = ALL_POSSIBLE_KEYS.find(k => !state.activeSessionKeys.includes(k));
+      if (!nextKey) return;
+
+      state.activeSessionKeys.push(nextKey);
+      state.activeEditorSession = nextKey;
+      state.uploadTarget = nextKey;
+
+      renderSessionManagementUI();
+      renderDataTable();
+      showToast(`${SESSION_META[nextKey].defaultLabel} agregada (${state.activeSessionKeys.length}/4)`, 'success');
+    }
+
+    function removeSession(key) {
+      if (!SESSION_META[key] || !SESSION_META[key].removable) return;
+      if (state.activeSessionKeys.length <= 2) return;
+
+      state.activeSessionKeys = state.activeSessionKeys.filter(k => k !== key);
+      state.sessions[key] = Array.from({ length: 15 }, () => ({ v: '', i: '' }));
+      state.sessionLabels[key] = '';
+      state.computed[key] = null;
+
+      if (!state.activeSessionKeys.includes(state.activeEditorSession)) {
+        state.activeEditorSession = state.activeSessionKeys[state.activeSessionKeys.length - 1];
+      }
+      if (!state.activeSessionKeys.includes(state.uploadTarget)) {
+        state.uploadTarget = state.activeSessionKeys[0];
+      }
+      if (state.interpView === key) state.interpView = 'A';
+      if (state.eqInspectSession === key) state.eqInspectSession = 'A';
+      if (state.mpptSession === key) state.mpptSession = 'A';
+
+      renderSessionManagementUI();
+      renderDataTable();
+      showToast(`Sesión ${key} eliminada`, 'info');
+    }
+
+    function updateSessionLabel(key, value) {
+      state.sessionLabels[key] = value;
+      updateHeaderStatus();
+      renderUploadTargetButtons();
+      renderEditorSessionTabs();
+    }
+
+    function renderSessionManagementUI() {
+      const count = state.activeSessionKeys.length;
+      document.getElementById('session-counter-pill').textContent = `${count} / 4 Sesiones`;
+
+      const addBtn = document.getElementById('btn-add-session');
+      addBtn.disabled = count >= 4;
+
+      // Renderizar inputs de etiquetas de sesiones activas
+      const labelsContainer = document.getElementById('session-labels-container');
+      labelsContainer.innerHTML = '';
+      state.activeSessionKeys.forEach(key => {
+        const meta = SESSION_META[key];
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-2';
+        row.innerHTML = `
+          <span class="w-7 h-7 rounded-lg border text-xs font-mono font-bold flex items-center justify-center shrink-0 ${meta.badgeBg}">
+            ${key}
+          </span>
+          <input type="text" value="${state.sessionLabels[key] || ''}"
+            placeholder="${meta.placeholder}"
+            oninput="updateSessionLabel('${key}', this.value)"
+            class="flex-1 px-3 py-1.5 text-xs sm:text-sm rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600 transition" />
+          ${meta.removable ? `
+            <button type="button" onclick="removeSession('${key}')" title="Eliminar Sesión ${key}"
+              class="p-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 transition">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            </button>
+          ` : ''}
+        `;
+        labelsContainer.appendChild(row);
+      });
+
+      renderUploadTargetButtons();
+      renderEditorSessionTabs();
+      updateHeaderStatus();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderUploadTargetButtons() {
+      const container = document.getElementById('upload-target-buttons');
+      if (!container) return;
+      container.innerHTML = '';
+      state.activeSessionKeys.forEach(key => {
+        const isSelected = state.uploadTarget === key;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = getSessionDisplayName(key);
+        btn.onclick = () => {
+          state.uploadTarget = key;
+          renderUploadTargetButtons();
+        };
+        btn.className = isSelected
+          ? 'px-2.5 py-1 rounded-md text-xs font-semibold bg-white text-emerald-700 shadow-sm transition'
+          : 'px-2.5 py-1 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+        container.appendChild(btn);
+      });
+    }
+
+    function renderEditorSessionTabs() {
+      const container = document.getElementById('editor-session-tabs');
+      if (!container) return;
+      container.innerHTML = '';
+      state.activeSessionKeys.forEach(key => {
+        const validCount = getValidPoints(key).length;
+        const isActive = state.activeEditorSession === key;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.onclick = () => {
+          state.activeEditorSession = key;
+          renderEditorSessionTabs();
+          renderDataTable();
+        };
+        btn.className = isActive
+          ? 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-900 text-white shadow-sm transition'
+          : 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
+        btn.innerHTML = `${getSessionDisplayName(key)} <span class="ml-1 font-mono text-[11px] opacity-80">(${validCount})</span>`;
+        container.appendChild(btn);
+      });
+    }
+
+    function updateHeaderStatus() {
+      const container = document.getElementById('header-sessions-status');
+      if (!container) return;
+      container.innerHTML = '';
+      state.activeSessionKeys.forEach(key => {
+        const pts = getValidPoints(key);
+        const meta = SESSION_META[key];
+        const pill = document.createElement('div');
+        pill.className = 'px-3 py-1.5 rounded-xl bg-slate-900/85 border border-slate-700/80 flex items-center gap-2';
+        pill.innerHTML = `
+          <span class="w-2 h-2 rounded-full ${pts.length >= 3 ? meta.dotClass : 'bg-slate-500'}"></span>
+          <span class="text-slate-400">${getSessionDisplayName(key)}:</span>
+          <span class="font-mono font-semibold text-white">${pts.length} pts</span>
+        `;
+        container.appendChild(pill);
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // NAVEGACIÓN ENTRE PESTAÑAS
+    // -------------------------------------------------------------------------
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(tabId).classList.remove('hidden');
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.remove('bg-emerald-600', 'text-white', 'shadow-sm');
+        btn.classList.add('text-slate-300', 'hover:text-white', 'hover:bg-slate-800/80');
+        const badge = btn.querySelector('span');
+        if (badge) {
+          badge.classList.remove('bg-white/20');
+          badge.classList.add('bg-slate-800');
+        }
+      });
+
+      const activeBtn = document.getElementById('btn-' + tabId);
+      activeBtn.classList.remove('text-slate-300', 'hover:text-white', 'hover:bg-slate-800/80');
+      activeBtn.classList.add('bg-emerald-600', 'text-white', 'shadow-sm');
+      const activeBadge = activeBtn.querySelector('span');
+      if (activeBadge) {
+        activeBadge.classList.remove('bg-slate-800');
+        activeBadge.classList.add('bg-white/20');
+      }
+
+      if (tabId === 'tab-interp') {
+        renderInterpolationTab();
+      } else if (tabId === 'tab-mppt') {
+        renderMpptTab();
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // PESTAÑA 1: REPRODUCTOR DE VIDEO TUTORIAL
+    // -------------------------------------------------------------------------
+    function loadVideoFromUrl() {
+      const raw = document.getElementById('video-url-input').value.trim();
+      if (!raw) {
+        showToast('Ingresa un enlace de YouTube o la ruta de un archivo .mp4', 'error');
+        return;
+      }
+
+      const placeholder = document.getElementById('video-placeholder');
+      const nativePlayer = document.getElementById('native-video-player');
+      const ytPlayer = document.getElementById('youtube-video-player');
+
+      const ytMatch = raw.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+      if (ytMatch && ytMatch[1]) {
+        nativePlayer.pause();
+        nativePlayer.classList.add('hidden');
+        placeholder.classList.add('hidden');
+
+        ytPlayer.src = `https://www.youtube.com/embed/${ytMatch[1]}?rel=0`;
+        ytPlayer.classList.remove('hidden');
+        showToast('Video de YouTube cargado correctamente', 'success');
+      } else {
+        ytPlayer.src = '';
+        ytPlayer.classList.add('hidden');
+        placeholder.classList.add('hidden');
+
+        nativePlayer.src = raw;
+        nativePlayer.classList.remove('hidden');
+        nativePlayer.load();
+        showToast('Fuente de video cargada en el reproductor', 'success');
+      }
+    }
+
+    function loadLocalVideo(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const objectUrl = URL.createObjectURL(file);
+      const placeholder = document.getElementById('video-placeholder');
+      const nativePlayer = document.getElementById('native-video-player');
+      const ytPlayer = document.getElementById('youtube-video-player');
+
+      ytPlayer.src = '';
+      ytPlayer.classList.add('hidden');
+      placeholder.classList.add('hidden');
+
+      nativePlayer.src = objectUrl;
+      nativePlayer.classList.remove('hidden');
+      nativePlayer.load();
+      showToast(`Video local cargado: ${file.name}`, 'success');
+    }
+
+    function resetVideoPlayer() {
+      const nativePlayer = document.getElementById('native-video-player');
+      const ytPlayer = document.getElementById('youtube-video-player');
+      const placeholder = document.getElementById('video-placeholder');
+
+      nativePlayer.pause();
+      nativePlayer.removeAttribute('src');
+      nativePlayer.classList.add('hidden');
+
+      ytPlayer.src = '';
+      ytPlayer.classList.add('hidden');
+      document.getElementById('video-url-input').value = '';
+      placeholder.classList.remove('hidden');
+    }
+
+    // -------------------------------------------------------------------------
+    // PESTAÑA 2: CONFIGURACIÓN LIBRE Y TABLA EDITABLE
+    // -------------------------------------------------------------------------
+    function syncConfig() {
+      state.config.model = document.getElementById('cfg-model').value.trim();
+      state.config.pnom = document.getElementById('cfg-pnom').value.trim();
+      state.config.vnom = document.getElementById('cfg-vnom').value.trim();
+      state.config.author = document.getElementById('cfg-author').value.trim();
+
+      document.getElementById('header-panel-badge').textContent =
+        state.config.model ? `Módulo: ${state.config.model}` : 'Módulo: Sin configurar';
+    }
+
+    function getValidPoints(sessionKey) {
+      const rows = state.sessions[sessionKey] || [];
+      const valid = [];
+      for (const r of rows) {
+        const v = parseFloat(r.v);
+        const i = parseFloat(r.i);
+        if (Number.isFinite(v) && Number.isFinite(i)) {
+          valid.push({ v, i, p: v * i });
+        }
+      }
+      valid.sort((a, b) => a.v - b.v);
+      const unique = [];
+      for (const pt of valid) {
+        if (unique.length === 0 || Math.abs(pt.v - unique[unique.length - 1].v) > 1e-9) {
+          unique.push(pt);
+        }
+      }
+      return unique;
+    }
+
+    function renderDataTable() {
+      const key = state.activeEditorSession;
+      const rows = state.sessions[key];
+      const tbody = document.getElementById('data-table-body');
+      tbody.innerHTML = '';
+
+      rows.forEach((row, idx) => {
+        const vNum = parseFloat(row.v);
+        const iNum = parseFloat(row.i);
+        const hasPower = Number.isFinite(vNum) && Number.isFinite(iNum);
+        const pVal = hasPower ? (vNum * iNum).toFixed(5) : '—';
+
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50/90 transition-colors';
+        tr.innerHTML = `
+          <td class="py-1.5 px-3 text-center text-xs text-slate-400 select-none">${idx + 1}</td>
+          <td class="py-1.5 px-3">
+            <input type="number" step="any" value="${row.v}" placeholder="0.00"
+              onchange="updateCell('${key}', ${idx}, 'v', this.value)"
+              class="w-full px-2.5 py-1 text-xs font-mono rounded-lg border border-slate-200 bg-white focus:border-emerald-600 focus:outline-none" />
+          </td>
+          <td class="py-1.5 px-3">
+            <input type="number" step="any" value="${row.i}" placeholder="0.000"
+              onchange="updateCell('${key}', ${idx}, 'i', this.value)"
+              class="w-full px-2.5 py-1 text-xs font-mono rounded-lg border border-slate-200 bg-white focus:border-emerald-600 focus:outline-none" />
+          </td>
+          <td class="py-1.5 px-3 text-xs font-semibold ${hasPower ? 'text-emerald-700' : 'text-slate-400'}">
+            ${pVal}
+          </td>
+          <td class="py-1.5 px-3 text-center">
+            <button onclick="removeTableRow('${key}', ${idx})" title="Eliminar fila"
+              class="text-slate-400 hover:text-rose-600 transition p-1 rounded">
+              ✕
+            </button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      const valid = getValidPoints(key);
+      document.getElementById('stat-valid-count').textContent = `${valid.length} / ${rows.length}`;
+      if (valid.length > 0) {
+        const maxV = Math.max(...valid.map(d => d.v));
+        const maxI = Math.max(...valid.map(d => d.i));
+        const maxP = Math.max(...valid.map(d => d.p));
+        document.getElementById('stat-max-v').textContent = `${maxV.toFixed(3)} V`;
+        document.getElementById('stat-max-i').textContent = `${maxI.toFixed(4)} A`;
+        document.getElementById('stat-max-p').textContent = `${maxP.toFixed(4)} W`;
+      } else {
+        document.getElementById('stat-max-v').textContent = '— V';
+        document.getElementById('stat-max-i').textContent = '— A';
+        document.getElementById('stat-max-p').textContent = '— W';
+      }
+
+      renderEditorSessionTabs();
+      updateHeaderStatus();
+    }
+
+    function updateCell(sessionKey, index, field, value) {
+      state.sessions[sessionKey][index][field] = value;
+      renderDataTable();
+    }
+
+    function addTableRow() {
+      state.sessions[state.activeEditorSession].push({ v: '', i: '' });
+      renderDataTable();
+    }
+
+    function removeTableRow(sessionKey, index) {
+      if (state.sessions[sessionKey].length <= 3) {
+        state.sessions[sessionKey][index] = { v: '', i: '' };
+      } else {
+        state.sessions[sessionKey].splice(index, 1);
+      }
+      renderDataTable();
+    }
+
+    function sortCurrentSession() {
+      const key = state.activeEditorSession;
+      const valid = [];
+      const empty = [];
+      state.sessions[key].forEach(r => {
+        if (r.v !== '' && r.i !== '' && Number.isFinite(parseFloat(r.v))) {
+          valid.push(r);
+        } else {
+          empty.push(r);
+        }
+      });
+      valid.sort((a, b) => parseFloat(a.v) - parseFloat(b.v));
+      state.sessions[key] = [...valid, ...empty];
+      renderDataTable();
+      showToast('Filas ordenadas por Voltaje creciente', 'info');
+    }
+
+    function clearCurrentSession() {
+      const key = state.activeEditorSession;
+      state.sessions[key] = Array.from({ length: 15 }, () => ({ v: '', i: '' }));
+      state.computed[key] = null;
+      renderDataTable();
+      showToast(`Tabla de ${getSessionDisplayName(key)} limpiada`, 'info');
+    }
+
+    // -------------------------------------------------------------------------
+    // IMPORTACIÓN Y EXPORTACIÓN EXCEL (.xlsx / .xls) Y CSV CON SHEETJS
+    // -------------------------------------------------------------------------
+    function setupDragAndDrop() {
+      const dropZone = document.getElementById('drop-zone');
+      ['dragenter', 'dragover'].forEach(evtName => {
+        dropZone.addEventListener(evtName, e => {
+          e.preventDefault();
+          e.stopPropagation();
+          dropZone.classList.add('border-emerald-500', 'bg-emerald-50/70');
+        });
+      });
+      ['dragleave', 'drop'].forEach(evtName => {
+        dropZone.addEventListener(evtName, e => {
+          e.preventDefault();
+          e.stopPropagation();
+          dropZone.classList.remove('border-emerald-500', 'bg-emerald-50/70');
+        });
+      });
+      dropZone.addEventListener('drop', e => {
+        const files = e.dataTransfer.files;
+        if (files && files.length > 0) {
+          processUploadedFile(files[0]);
+        }
+      });
+    }
+
+    function handleFileInput(event) {
+      const file = event.target.files[0];
+      if (file) {
+        processUploadedFile(file);
+        event.target.value = '';
+      }
+    }
+
+    function processUploadedFile(file) {
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          const firstSheetName = workbook.SheetNames[0];
+          const worksheet = workbook.Sheets[firstSheetName];
+          const jsonRows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '' });
+
+          if (!jsonRows || jsonRows.length === 0) {
+            showToast('El archivo seleccionado está vacío.', 'error');
+            return;
+          }
+
+          let vCol = -1;
+          let iCol = -1;
+          let startRow = 0;
+
+          for (let r = 0; r < Math.min(5, jsonRows.length); r++) {
+            const row = jsonRows[r].map(c => String(c).toLowerCase().trim());
+            const foundV = row.findIndex(h => h === 'v' || h.includes('volt') || h.includes('tens'));
+            const foundI = row.findIndex(h => h === 'i' || h.includes('corr') || h.includes('amp'));
+            if (foundV !== -1 && foundI !== -1) {
+              vCol = foundV;
+              iCol = foundI;
+              startRow = r + 1;
+              break;
+            }
+          }
+
+          if (vCol === -1 || iCol === -1) {
+            for (let r = 0; r < jsonRows.length; r++) {
+              const nums = [];
+              jsonRows[r].forEach((cell, idx) => {
+                const val = parseFloat(String(cell).replace(',', '.'));
+                if (Number.isFinite(val)) nums.push(idx);
+              });
+              if (nums.length >= 2) {
+                vCol = nums[0];
+                iCol = nums[1];
+                startRow = r;
+                break;
+              }
+            }
+          }
+
+          if (vCol === -1 || iCol === -1) {
+            showToast('No se detectaron columnas numéricas válidas de Voltaje y Corriente.', 'error');
+            return;
+          }
+
+          const extracted = [];
+          for (let r = startRow; r < jsonRows.length; r++) {
+            const rawV = String(jsonRows[r][vCol] ?? '').replace(',', '.').trim();
+            const rawI = String(jsonRows[r][iCol] ?? '').replace(',', '.').trim();
+            const vNum = parseFloat(rawV);
+            const iNum = parseFloat(rawI);
+            if (Number.isFinite(vNum) && Number.isFinite(iNum)) {
+              extracted.push({ v: vNum, i: iNum });
+            }
+          }
+
+          if (extracted.length < 3) {
+            showToast('Se requieren al menos 3 pares numéricos válidos (V, I).', 'error');
+            return;
+          }
+
+          const target = state.uploadTarget;
+          state.sessions[target] = extracted;
+          state.activeEditorSession = target;
+          renderDataTable();
+          showToast(
+            `${extracted.length} muestras cargadas en ${getSessionDisplayName(target)} desde "${file.name}"`,
+            'success'
+          );
+        } catch (err) {
+          console.error(err);
+          showToast('Error al procesar el archivo. Verifica el formato .xlsx o .csv.', 'error');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function downloadTemplateXLSX() {
+      const rows = [['Muestra', 'Voltaje_V', 'Corriente_A', 'Potencia_W']];
+      for (let k = 1; k <= 15; k++) {
+        rows.push([k, '', '', { f: `B${k + 1}*C${k + 1}` }]);
+      }
+      const ws = XLSX.utils.aoa_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Mediciones_PV');
+      XLSX.writeFile(wb, 'Plantilla_Medicion_Fotovoltaica_15pts.xlsx');
+      showToast('Plantilla Excel de 15 filas descargada', 'success');
+    }
+
+    function exportSessionXLSX() {
+      const key = state.activeEditorSession;
+      const valid = getValidPoints(key);
+      if (valid.length === 0) {
+        showToast('No hay datos válidos en la tabla actual para exportar.', 'error');
+        return;
+      }
+      const label = getSessionDisplayName(key);
+      const rows = [
+        ['Módulo Fotovoltaico', state.config.model || 'No especificado'],
+        ['Sesión / Horario', label],
+        ['Responsable', state.config.author || 'No especificado'],
+        [],
+        ['N°', 'Voltaje (V)', 'Corriente (A)', 'Potencia (W)']
+      ];
+      valid.forEach((pt, i) => {
+        rows.push([i + 1, pt.v, pt.i, Number(pt.p.toFixed(6))]);
+      });
+
+      const ws = XLSX.utils.aoa_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, `Sesion_${key}`);
+      XLSX.writeFile(wb, `Caracterizacion_PV_${key}.xlsx`);
+      showToast('Archivo Excel exportado correctamente', 'success');
+    }
+
+    function exportAllSessionsXLSX() {
+      const wb = XLSX.utils.book_new();
+      let sheetsAdded = 0;
+
+      state.activeSessionKeys.forEach(key => {
+        const valid = getValidPoints(key);
+        if (valid.length > 0) {
+          const label = getSessionDisplayName(key);
+          const rows = [
+            ['Módulo Fotovoltaico', state.config.model || 'No especificado'],
+            ['Sesión / Horario', label],
+            ['Responsable', state.config.author || 'No especificado'],
+            [],
+            ['N°', 'Voltaje (V)', 'Corriente (A)', 'Potencia (W)']
+          ];
+          valid.forEach((pt, i) => {
+            rows.push([i + 1, pt.v, pt.i, Number(pt.p.toFixed(6))]);
+          });
+          const ws = XLSX.utils.aoa_to_sheet(rows);
+          XLSX.utils.book_append_sheet(wb, ws, `Sesion_${key}`);
+          sheetsAdded++;
+        }
+      });
+
+      if (sheetsAdded === 0) {
+        showToast('No hay sesiones con datos válidos para exportar.', 'error');
+        return;
+      }
+
+      XLSX.writeFile(wb, 'Caracterizacion_PV_MultiSesion.xlsx');
+      showToast(`Libro Excel exportado con ${sheetsAdded} hoja(s)`, 'success');
+    }
+
+    function exportSessionCSV() {
+      const key = state.activeEditorSession;
+      const valid = getValidPoints(key);
+      if (valid.length === 0) {
+        showToast('No hay datos válidos para exportar a CSV.', 'error');
+        return;
+      }
+      let csv = 'Voltaje_V,Corriente_A,Potencia_W\n';
+      valid.forEach(pt => {
+        csv += `${pt.v},${pt.i},${pt.p.toFixed(6)}\n`;
+      });
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `Caracterizacion_PV_${key}.csv`;
+      link.click();
+      showToast('Archivo CSV exportado correctamente', 'success');
+    }
+
+    // -------------------------------------------------------------------------
+    // ÁLGEBRA MATRICIAL ROBUSTA: ELIMINACIÓN GAUSSIANA CON PIVOTEO PARCIAL Y κ(V)
+    // -------------------------------------------------------------------------
+    function solveLinearSystemPivoting(A, b) {
+      const n = b.length;
+      const M = A.map((row, i) => [...row, b[i]]);
+
+      for (let k = 0; k < n; k++) {
+        let maxRow = k;
+        let maxVal = Math.abs(M[k][k]);
+        for (let i = k + 1; i < n; i++) {
+          if (Math.abs(M[i][k]) > maxVal) {
+            maxVal = Math.abs(M[i][k]);
+            maxRow = i;
+          }
+        }
+        if (maxVal < 1e-18) {
+          throw new Error('Matriz singular');
+        }
+        if (maxRow !== k) {
+          [M[k], M[maxRow]] = [M[maxRow], M[k]];
+        }
+        for (let i = k + 1; i < n; i++) {
+          const factor = M[i][k] / M[k][k];
+          for (let j = k; j <= n; j++) {
+            M[i][j] -= factor * M[k][j];
+          }
+        }
+      }
+
+      const x = new Array(n).fill(0);
+      for (let i = n - 1; i >= 0; i--) {
+        let sum = M[i][n];
+        for (let j = i + 1; j < n; j++) {
+          sum -= M[i][j] * x[j];
+        }
+        x[i] = sum / M[i][i];
+      }
+      return x;
+    }
+
+    function invertMatrixPivoting(A) {
+      const n = A.length;
+      const inv = Array.from({ length: n }, () => new Array(n).fill(0));
+      for (let col = 0; col < n; col++) {
+        const e = new Array(n).fill(0);
+        e[col] = 1;
+        const xCol = solveLinearSystemPivoting(A, e);
+        for (let row = 0; row < n; row++) {
+          inv[row][col] = xCol[row];
+        }
+      }
+      return inv;
+    }
+
+    function matrixInfinityNorm(A) {
+      let maxRowSum = 0;
+      for (let i = 0; i < A.length; i++) {
+        let rowSum = 0;
+        for (let j = 0; j < A[i].length; j++) {
+          rowSum += Math.abs(A[i][j]);
+        }
+        if (rowSum > maxRowSum) maxRowSum = rowSum;
+      }
+      return maxRowSum;
+    }
+
+    // -------------------------------------------------------------------------
+    // MOTOR NUMÉRICO: VANDERMONDE, LAGRANGE, NEWTON Y SPLINES CÚBICOS NATURALES
+    // -------------------------------------------------------------------------
+    function computeAllInterpolationMethods(points) {
+      const n = points.length - 1;
+      const x = points.map(p => p.v);
+      const y = points.map(p => p.p);
+
+      // 1. MATRIZ DE VANDERMONDE (V * a = y)
+      const Vmat = [];
+      for (let i = 0; i <= n; i++) {
+        const row = [];
+        for (let j = 0; j <= n; j++) {
+          row.push(Math.pow(x[i], j));
+        }
+        Vmat.push(row);
+      }
+
+      let vandCoeffs = new Array(n + 1).fill(0);
+      let condNumber = Infinity;
+      try {
+        vandCoeffs = solveLinearSystemPivoting(Vmat, y);
+        const invV = invertMatrixPivoting(Vmat);
+        condNumber = matrixInfinityNorm(Vmat) * matrixInfinityNorm(invV);
+      } catch (e) {
+        vandCoeffs = new Array(n + 1).fill(0);
+      }
+
+      const evalVandermonde = (v) => {
+        let sum = 0;
+        for (let j = n; j >= 0; j--) {
+          sum = sum * v + vandCoeffs[j];
+        }
+        return sum;
+      };
+
+      // 2. POLINOMIO DE LAGRANGE
+      const lagrangeWeights = [];
+      for (let i = 0; i <= n; i++) {
+        let denom = 1;
+        for (let j = 0; j <= n; j++) {
+          if (i !== j) denom *= (x[i] - x[j]);
+        }
+        lagrangeWeights.push(y[i] / denom);
+      }
+
+      const polyAdd = (p1, p2) => {
+        const len = Math.max(p1.length, p2.length);
+        const res = new Array(len).fill(0);
+        for (let i = 0; i < p1.length; i++) res[i] += p1[i];
+        for (let i = 0; i < p2.length; i++) res[i] += p2[i];
+        return res;
+      };
+      const polyMul = (p1, p2) => {
+        const res = new Array(p1.length + p2.length - 1).fill(0);
+        for (let i = 0; i < p1.length; i++) {
+          for (let j = 0; j < p2.length; j++) {
+            res[i + j] += p1[i] * p2[j];
+          }
+        }
+        return res;
+      };
+
+      let lagrangeCanonical = [0];
+      for (let i = 0; i <= n; i++) {
+        let basis = [1];
+        for (let j = 0; j <= n; j++) {
+          if (i !== j) {
+            basis = polyMul(basis, [-x[j], 1]);
+          }
+        }
+        const scaledBasis = basis.map(c => c * lagrangeWeights[i]);
+        lagrangeCanonical = polyAdd(lagrangeCanonical, scaledBasis);
+      }
+
+      const evalLagrange = (v) => {
+        let total = 0;
+        for (let i = 0; i <= n; i++) {
+          let prod = 1;
+          for (let j = 0; j <= n; j++) {
+            if (i !== j) prod *= (v - x[j]);
+          }
+          total += lagrangeWeights[i] * prod;
+        }
+        return total;
+      };
+
+      // 3. DIFERENCIAS DIVIDIDAS DE NEWTON
+      const ddTable = Array.from({ length: n + 1 }, () => new Array(n + 1).fill(null));
+      for (let i = 0; i <= n; i++) ddTable[i][0] = y[i];
+
+      for (let j = 1; j <= n; j++) {
+        for (let i = 0; i <= n - j; i++) {
+          ddTable[i][j] = (ddTable[i + 1][j - 1] - ddTable[i][j - 1]) / (x[i + j] - x[i]);
+        }
+      }
+
+      const newtonDiag = [];
+      for (let j = 0; j <= n; j++) newtonDiag.push(ddTable[0][j]);
+
+      let newtonCanonical = [0];
+      let newtonProdPoly = [1];
+      for (let k = 0; k <= n; k++) {
+        if (k > 0) {
+          newtonProdPoly = polyMul(newtonProdPoly, [-x[k - 1], 1]);
+        }
+        const termPoly = newtonProdPoly.map(c => c * newtonDiag[k]);
+        newtonCanonical = polyAdd(newtonCanonical, termPoly);
+      }
+
+      const evalNewton = (v) => {
+        let res = newtonDiag[n];
+        for (let k = n - 1; k >= 0; k--) {
+          res = res * (v - x[k]) + newtonDiag[k];
+        }
+        return res;
+      };
+
+      // 4. SPLINES CÚBICOS NATURALES
+      const h = [];
+      for (let i = 0; i < n; i++) h.push(x[i + 1] - x[i]);
+
+      const alpha = new Array(n + 1).fill(0);
+      for (let i = 1; i < n; i++) {
+        alpha[i] = (3 / h[i]) * (y[i + 1] - y[i]) - (3 / h[i - 1]) * (y[i] - y[i - 1]);
+      }
+
+      const l = new Array(n + 1).fill(1);
+      const mu = new Array(n + 1).fill(0);
+      const z = new Array(n + 1).fill(0);
+
+      for (let i = 1; i < n; i++) {
+        l[i] = 2 * (x[i + 1] - x[i - 1]) - h[i - 1] * mu[i - 1];
+        mu[i] = h[i] / l[i];
+        z[i] = (alpha[i] - h[i - 1] * z[i - 1]) / l[i];
+      }
+
+      const b = new Array(n + 1).fill(0);
+      const c = new Array(n).fill(0);
+      const a = new Array(n).fill(0);
+      const d = y.slice(0, n);
+
+      for (let j = n - 1; j >= 0; j--) {
+        b[j] = z[j] - mu[j] * b[j + 1];
+        c[j] = (y[j + 1] - y[j]) / h[j] - (h[j] * (b[j + 1] + 2 * b[j])) / 3;
+        a[j] = (b[j + 1] - b[j]) / (3 * h[j]);
+      }
+
+      const splines = [];
+      for (let i = 0; i < n; i++) {
+        splines.push({
+          idx: i,
+          x0: x[i],
+          x1: x[i + 1],
+          a: a[i],
+          b: b[i],
+          c: c[i],
+          d: d[i]
+        });
+      }
+
+      const findSegment = (v) => {
+        if (v <= x[0]) return splines[0];
+        if (v >= x[n]) return splines[n - 1];
+        for (let i = 0; i < n; i++) {
+          if (v >= x[i] && v <= x[i + 1]) return splines[i];
+        }
+        return splines[n - 1];
+      };
+
+      const evalSpline = (v) => {
+        const s = findSegment(v);
+        const dx = v - s.x0;
+        return ((s.a * dx + s.b) * dx + s.c) * dx + s.d;
+      };
+
+      const evalSplineD1 = (v) => {
+        const s = findSegment(v);
+        const dx = v - s.x0;
+        return (3 * s.a * dx + 2 * s.b) * dx + s.c;
+      };
+
+      const evalSplineD2 = (v) => {
+        const s = findSegment(v);
+        const dx = v - s.x0;
+        return 6 * s.a * dx + 2 * s.b;
+      };
+
+      // Cadenas LaTeX finales de los 4 métodos
+      const latexVandermonde = `P_{\\text{Vand}}(V) = ${buildPolynomialLatex(vandCoeffs, 'V')}`;
+      const latexLagrange = `P_{\\text{Lag}}(V) = ${buildPolynomialLatex(lagrangeCanonical, 'V')}`;
+
+      const newtonTerms = [];
+      for (let k = 0; k <= n; k++) {
+        const bk = newtonDiag[k];
+        if (!Number.isFinite(bk) || Math.abs(bk) < 1e-13) continue;
+        const sign = bk < 0 ? '-' : '+';
+        const mag = fmtLatexCoeff(Math.abs(bk), 5);
+        let factors = '';
+        for (let j = 0; j < k; j++) {
+          const xj = x[j];
+          if (Math.abs(xj) < 1e-12) factors += 'V';
+          else if (xj > 0) factors += `(V - ${fmtNum(xj, 3)})`;
+          else factors += `(V + ${fmtNum(Math.abs(xj), 3)})`;
+        }
+        if (newtonTerms.length === 0) {
+          newtonTerms.push(`${bk < 0 ? '-' : ''}${mag}${factors}`);
+        } else {
+          newtonTerms.push(` ${sign} ${mag}${factors}`);
+        }
+      }
+      const latexNewtonFactorized = `P_{\\text{New}}(V) = ${newtonTerms.length > 0 ? newtonTerms.join('') : '0'}`;
+      const latexNewtonExpanded = `P_{\\text{New}}(V) = ${buildPolynomialLatex(newtonCanonical, 'V')}`;
+
+      const splineLines = splines.map(s => {
+        const shift = Math.abs(s.x0) < 1e-12 ? 'V' : `(V - ${fmtNum(s.x0, 3)})`;
+        const parts = [];
+        const addTerm = (coef, powStr) => {
+          if (Math.abs(coef) < 1e-13) return;
+          const sign = coef < 0 ? '-' : '+';
+          const mag = fmtLatexCoeff(Math.abs(coef), 4);
+          if (parts.length === 0) parts.push(`${coef < 0 ? '-' : ''}${mag}${powStr}`);
+          else parts.push(` ${sign} ${mag}${powStr}`);
+        };
+        addTerm(s.a, `${shift}^3`);
+        addTerm(s.b, `${shift}^2`);
+        addTerm(s.c, `${shift}`);
+        addTerm(s.d, ``);
+        const body = parts.length > 0 ? parts.join('') : '0';
+        return `S_{${s.idx + 1}}(V) = ${body}, \\quad V \\in [${fmtNum(s.x0, 3)},\\, ${fmtNum(s.x1, 3)}]`;
+      });
+      const latexSplines = `\\begin{aligned} ${splineLines.join(' \\\\ ')} \\end{aligned}`;
+
+      return {
+        points,
+        degree: n,
+        vandermonde: {
+          coeffs: vandCoeffs,
+          condNumber,
+          eval: evalVandermonde,
+          latex: latexVandermonde
+        },
+        lagrange: {
+          weights: lagrangeWeights,
+          canonical: lagrangeCanonical,
+          eval: evalLagrange,
+          latex: latexLagrange
+        },
+        newton: {
+          ddTable,
+          diag: newtonDiag,
+          canonical: newtonCanonical,
+          eval: evalNewton,
+          latexFactorized: latexNewtonFactorized,
+          latexExpanded: latexNewtonExpanded
+        },
+        splines: {
+          segments: splines,
+          eval: evalSpline,
+          d1: evalSplineD1,
+          d2: evalSplineD2,
+          latex: latexSplines
+        }
+      };
+    }
+
+    // -------------------------------------------------------------------------
+    // MOTOR NUMÉRICO: BÚSQUEDA DE RAÍCES PARA MPPT (dP/dV = 0)
+    // -------------------------------------------------------------------------
+    function findAutoBracket(model) {
+      const pts = model.points;
+      const vMin = pts[0].v;
+      const vMax = pts[pts.length - 1].v;
+      const steps = 200;
+      const dv = (vMax - vMin) / steps;
+
+      let bestBracket = [vMin + 0.1 * (vMax - vMin), vMax - 0.05 * (vMax - vMin)];
+      let bestPower = -Infinity;
+
+      for (let k = 0; k < steps; k++) {
+        const va = vMin + k * dv;
+        const vb = va + dv;
+        const fa = model.splines.d1(va);
+        const fb = model.splines.d1(vb);
+        if (fa * fb <= 0) {
+          const pMid = model.splines.eval(0.5 * (va + vb));
+          if (pMid > bestPower) {
+            bestPower = pMid;
+            bestBracket = [Math.max(vMin, va - dv), Math.min(vMax, vb + dv)];
+          }
+        }
+      }
+      return bestBracket;
+    }
+
+    function solveBisection(f, aInit, bInit, tolPercent, maxIter = 80) {
+      let a = aInit;
+      let b = bInit;
+      let fa = f(a);
+      let fb = f(b);
+      const history = [];
+
+      if (fa * fb > 0) {
+        return { converged: false, root: 0.5 * (a + b), history, error: 100 };
+      }
+
+      let prevMid = a;
+      let mid = a;
+      let relErr = 100;
+
+      for (let iter = 1; iter <= maxIter; iter++) {
+        mid = 0.5 * (a + b);
+        const fmid = f(mid);
+        relErr = iter === 1 ? 100 : Math.abs((mid - prevMid) / mid) * 100;
+
+        history.push({ iter, a, b, root: mid, fval: fmid, err: relErr });
+
+        if (Math.abs(fmid) < 1e-12 || (iter > 1 && relErr <= tolPercent)) {
+          return { converged: true, root: mid, history, error: relErr };
+        }
+
+        if (fa * fmid < 0) {
+          b = mid;
+          fb = fmid;
+        } else {
+          a = mid;
+          fa = fmid;
+        }
+        prevMid = mid;
+      }
+      return { converged: true, root: mid, history, error: relErr };
+    }
+
+    function solveNewtonRaphson(f, df, v0, vMin, vMax, tolPercent, maxIter = 50) {
+      let v = v0;
+      const history = [];
+      let relErr = 100;
+
+      for (let iter = 1; iter <= maxIter; iter++) {
+        const fv = f(v);
+        const dfv = df(v);
+        if (Math.abs(dfv) < 1e-12) break;
+
+        let vNext = v - fv / dfv;
+        if (vNext < vMin) vNext = 0.5 * (v + vMin);
+        if (vNext > vMax) vNext = 0.5 * (v + vMax);
+
+        relErr = Math.abs((vNext - v) / vNext) * 100;
+        history.push({ iter, v, fv, dfv, vNext, err: relErr });
+
+        v = vNext;
+        if (Math.abs(f(v)) < 1e-12 || relErr <= tolPercent) {
+          return { converged: true, root: v, history, error: relErr };
+        }
+      }
+      return { converged: history.length > 0, root: v, history, error: relErr };
+    }
+
+    function solveSecant(f, v0, v1, vMin, vMax, tolPercent, maxIter = 50) {
+      let xPrev = v0;
+      let xCurr = v1;
+      const history = [];
+      let relErr = 100;
+
+      for (let iter = 1; iter <= maxIter; iter++) {
+        const fPrev = f(xPrev);
+        const fCurr = f(xCurr);
+        const denom = fCurr - fPrev;
+        if (Math.abs(denom) < 1e-14) break;
+
+        let xNext = xCurr - (fCurr * (xCurr - xPrev)) / denom;
+        if (xNext < vMin) xNext = 0.5 * (xCurr + vMin);
+        if (xNext > vMax) xNext = 0.5 * (xCurr + vMax);
+
+        relErr = Math.abs((xNext - xCurr) / xNext) * 100;
+        history.push({ iter, xPrev, xCurr, fCurr, xNext, err: relErr });
+
+        xPrev = xCurr;
+        xCurr = xNext;
+        if (Math.abs(f(xCurr)) < 1e-12 || relErr <= tolPercent) {
+          return { converged: true, root: xCurr, history, error: relErr };
+        }
+      }
+      return { converged: history.length > 0, root: xCurr, history, error: relErr };
+    }
+
+    // -------------------------------------------------------------------------
+    // RECOMPUTE GLOBAL Y EJECUCIÓN DESDE BOTÓN PRINCIPAL
+    // -------------------------------------------------------------------------
+    function recomputeAllActiveSessions() {
+      const validKeys = [];
+      state.activeSessionKeys.forEach(key => {
+        const pts = getValidPoints(key);
+        if (pts.length >= 3) {
+          state.computed[key] = computeAllInterpolationMethods(pts);
+          validKeys.push(key);
+        } else {
+          state.computed[key] = null;
+        }
+      });
+      return validKeys;
+    }
+
+    function runFullNumericalAnalysis() {
+      const validKeys = recomputeAllActiveSessions();
+      if (validKeys.length === 0) {
+        showToast('Ingresa al menos 3 puntos válidos (V, I) en cualquiera de las sesiones.', 'error');
+        return;
+      }
+
+      if (state.interpView !== 'COMPARE' && !state.computed[state.interpView]) {
+        state.interpView = validKeys[0];
+      }
+      if (!state.computed[state.eqInspectSession]) {
+        state.eqInspectSession = validKeys[0];
+      }
+      if (!state.computed[state.mpptSession]) {
+        state.mpptSession = validKeys[0];
+      }
+
+      const activeModel = state.computed[state.mpptSession];
+      if (activeModel) {
+        const [aAuto, bAuto] = findAutoBracket(activeModel);
+        document.getElementById('root-a').value = aAuto.toFixed(2);
+        document.getElementById('root-b').value = bAuto.toFixed(2);
+        document.getElementById('root-v0').value = ((aAuto + bAuto) / 2).toFixed(2);
+      }
+
+      switchTab('tab-interp');
+      showToast(`Análisis completado para ${validKeys.length} sesión(es) con datos`, 'success');
+    }
+
+    // -------------------------------------------------------------------------
+    // PESTAÑA 3: RENDERIZADO DE GRÁFICAS MULTI-SESIÓN Y ECUACIONES KATEX
+    // -------------------------------------------------------------------------
+    function renderInterpolationTab() {
+      const validKeys = recomputeAllActiveSessions();
+      const hasAny = validKeys.length > 0;
+
+      document.getElementById('interp-empty-state').classList.toggle('hidden', hasAny);
+      document.getElementById('interp-content').classList.toggle('hidden', !hasAny);
+      if (!hasAny) return;
+
+      if (state.interpView !== 'COMPARE' && !state.computed[state.interpView]) {
+        state.interpView = validKeys[0];
+      }
+      if (!state.computed[state.eqInspectSession]) {
+        state.eqInspectSession = validKeys[0];
+      }
+
+      // Renderizar barra selectora de sesiones activas + "Superponer Todas"
+      const selectorContainer = document.getElementById('interp-session-selector');
+      selectorContainer.innerHTML = `<span class="text-xs font-semibold text-slate-500 mr-1">Vista:</span>`;
+
+      state.activeSessionKeys.forEach(key => {
+        const isReady = Boolean(state.computed[key]);
+        const isSelected = state.interpView === key;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.disabled = !isReady;
+        btn.textContent = getSessionDisplayName(key);
+        btn.onclick = () => {
+          state.interpView = key;
+          state.eqInspectSession = key;
+          renderInterpolationTab();
+        };
+        btn.className = isSelected
+          ? 'px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-white transition'
+          : isReady
+            ? 'px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition'
+            : 'px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-50 text-slate-400 cursor-not-allowed';
+        selectorContainer.appendChild(btn);
+      });
+
+      const compareBtn = document.createElement('button');
+      compareBtn.type = 'button';
+      compareBtn.disabled = validKeys.length < 2;
+      compareBtn.textContent = `Superponer Todas (${validKeys.length})`;
+      compareBtn.onclick = () => {
+        state.interpView = 'COMPARE';
+        renderInterpolationTab();
+      };
+      compareBtn.className = state.interpView === 'COMPARE'
+        ? 'px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 text-white shadow-sm transition'
+        : validKeys.length >= 2
+          ? 'px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition'
+          : 'px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-50 text-slate-400 cursor-not-allowed';
+      selectorContainer.appendChild(compareBtn);
+
+      // Construir trazas Plotly
+      const showPoints = document.getElementById('chk-trace-points').checked;
+      const showSpline = document.getElementById('chk-trace-spline').checked;
+      const showLagrange = document.getElementById('chk-trace-lagrange').checked;
+      const showNewton = document.getElementById('chk-trace-newton').checked;
+      const showVand = document.getElementById('chk-trace-vandermonde').checked;
+
+      const keysToPlot = state.interpView === 'COMPARE' ? validKeys : [state.interpView];
+      const traces = [];
+
+      keysToPlot.forEach(key => {
+        const model = state.computed[key];
+        if (!model) return;
+        const meta = SESSION_META[key];
+        const label = getSessionDisplayName(key);
+
+        const vMin = model.points[0].v;
+        const vMax = model.points[model.points.length - 1].v;
+        const pMaxObs = Math.max(...model.points.map(p => p.p));
+        const yClamp = Math.max(pMaxObs * 2.5, 2.5);
+        const N = 260;
+
+        const vx = [];
+        const vySpline = [];
+        const vyLag = [];
+        const vyNew = [];
+        const vyVand = [];
+
+        for (let k = 0; k <= N; k++) {
+          const v = vMin + (k / N) * (vMax - vMin);
+          vx.push(v);
+          vySpline.push(model.splines.eval(v));
+
+          const lVal = model.lagrange.eval(v);
+          vyLag.push(Math.abs(lVal) > yClamp ? null : lVal);
+
+          const nVal = model.newton.eval(v);
+          vyNew.push(Math.abs(nVal) > yClamp ? null : nVal);
+
+          const vVal = model.vandermonde.eval(v);
+          vyVand.push(Math.abs(vVal) > yClamp ? null : vVal);
+        }
+
+        if (showPoints) {
+          traces.push({
+            x: model.points.map(p => p.v),
+            y: model.points.map(p => p.p),
+            mode: 'markers',
+            name: `${label} — Muestras`,
+            marker: { size: 8, color: meta.primaryColor, line: { color: '#ffffff', width: 1.5 } }
+          });
+        }
+
+        if (showSpline) {
+          traces.push({
+            x: vx,
+            y: vySpline,
+            mode: 'lines',
+            name: `${label} — Splines Cúbicos`,
+            line: { color: meta.primaryColor, width: 3 }
+          });
+        }
+
+        if (showLagrange) {
+          traces.push({
+            x: vx,
+            y: vyLag,
+            mode: 'lines',
+            name: `${label} — Lagrange`,
+            line: { color: keysToPlot.length === 1 ? '#4f46e5' : meta.secondaryColor, width: 2.2, dash: 'dash' }
+          });
+        }
+
+        if (showNewton) {
+          traces.push({
+            x: vx,
+            y: vyNew,
+            mode: 'lines',
+            name: `${label} — Dif. Divididas Newton`,
+            line: { color: keysToPlot.length === 1 ? '#7c3aed' : meta.primaryColor, width: 2.5, dash: 'dot' }
+          });
+        }
+
+        if (showVand) {
+          traces.push({
+            x: vx,
+            y: vyVand,
+            mode: 'lines',
+            name: `${label} — Vandermonde`,
+            line: { color: '#e11d48', width: 2, dash: 'dashdot' }
+          });
+        }
+      });
+
+      const layout = {
+        margin: { t: 20, r: 25, b: 55, l: 58 },
+        paper_bgcolor: 'rgba(0,0,0,0)',
+        plot_bgcolor: '#f8fafc',
+        font: { family: 'Inter, sans-serif', color: '#334155', size: 12 },
+        xaxis: {
+          title: 'Voltaje V (V)',
+          gridcolor: '#e2e8f0',
+          zerolinecolor: '#cbd5e1'
+        },
+        yaxis: {
+          title: 'Potencia Eléctrica P(V) (W)',
+          gridcolor: '#e2e8f0',
+          zerolinecolor: '#cbd5e1'
+        },
+        legend: { orientation: 'h', y: -0.22 }
+      };
+
+      Plotly.newPlot('plotly-interp-chart', traces, layout, { responsive: true, displaylogo: false });
+
+      // Barra de selección de ecuaciones cuando está en modo "Superponer Todas"
+      const compareNote = document.getElementById('compare-eq-note');
+      if (state.interpView === 'COMPARE') {
+        compareNote.classList.remove('hidden');
+        const pillsBox = document.getElementById('eq-session-pills');
+        pillsBox.innerHTML = '';
+        validKeys.forEach(key => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = getSessionDisplayName(key);
+          btn.onclick = () => {
+            state.eqInspectSession = key;
+            renderInterpolationTab();
+          };
+          btn.className = state.eqInspectSession === key
+            ? 'px-3 py-1 rounded-lg bg-emerald-500 text-slate-950 font-bold text-xs transition'
+            : 'px-3 py-1 rounded-lg bg-slate-800 text-slate-200 hover:bg-slate-700 text-xs transition';
+          pillsBox.appendChild(btn);
+        });
+      } else {
+        compareNote.classList.add('hidden');
+        state.eqInspectSession = state.interpView;
+      }
+
+      renderMethodEquationsAndTables(state.computed[state.eqInspectSession]);
+    }
+
+    function renderMethodEquationsAndTables(model) {
+      if (!model) return;
+
+      document.getElementById('interp-degree-badge').textContent =
+        `Grado Polinomial n = ${model.degree} (${model.points.length} nodos)`;
+
+      state.latestLatex.vandermonde = model.vandermonde.latex;
+      state.latestLatex.lagrange = model.lagrange.latex;
+      state.latestLatex.newtonFactorized = model.newton.latexFactorized;
+      state.latestLatex.newtonExpanded = model.newton.latexExpanded;
+      state.latestLatex.splines = model.splines.latex;
+
+      katex.render(model.vandermonde.latex, document.getElementById('eq-vandermonde'), {
+        displayMode: true,
+        throwOnError: false
+      });
+
+      katex.render(model.lagrange.latex, document.getElementById('eq-lagrange'), {
+        displayMode: true,
+        throwOnError: false
+      });
+
+      katex.render(model.newton.latexFactorized, document.getElementById('eq-newton-fact'), {
+        displayMode: true,
+        throwOnError: false
+      });
+
+      katex.render(model.newton.latexExpanded, document.getElementById('eq-newton-exp'), {
+        displayMode: true,
+        throwOnError: false
+      });
+
+      katex.render(model.splines.latex, document.getElementById('eq-splines'), {
+        displayMode: true,
+        throwOnError: false
+      });
+
+      document.getElementById('vand-cond').textContent =
+        Number.isFinite(model.vandermonde.condNumber) ? model.vandermonde.condNumber.toExponential(3) : 'Singular';
+
+      document.getElementById('vand-coeffs-box').innerHTML = model.vandermonde.coeffs
+        .map((c, idx) => `a<sub>${idx}</sub> = ${fmtNum(c, 7)}`)
+        .join(' &nbsp;|&nbsp; ');
+
+      document.getElementById('lagrange-weights-box').innerHTML = model.lagrange.weights
+        .map((w, idx) => `w<sub>${idx}</sub> (V=${fmtNum(model.points[idx].v, 2)}) = ${fmtNum(w, 6)}`)
+        .join('<br>');
+
+      const n = model.degree;
+      let newtonHtml = `<table class="w-full text-left border-collapse">
+        <thead class="bg-slate-100 sticky top-0 border-b border-slate-200 text-[10px] text-slate-600">
+          <tr>
+            <th class="py-1.5 px-2">i</th>
+            <th class="py-1.5 px-2">Vᵢ</th>
+            <th class="py-1.5 px-2">f[Vᵢ]</th>`;
+      for (let order = 1; order <= Math.min(n, 6); order++) {
+        newtonHtml += `<th class="py-1.5 px-2">Orden ${order}</th>`;
+      }
+      newtonHtml += `</tr></thead><tbody class="divide-y divide-slate-100">`;
+
+      for (let i = 0; i <= n; i++) {
+        newtonHtml += `<tr>
+          <td class="py-1 px-2 text-slate-400">${i}</td>
+          <td class="py-1 px-2 font-semibold">${fmtNum(model.points[i].v, 3)}</td>`;
+        for (let j = 0; j <= Math.min(n, 6); j++) {
+          const val = model.newton.ddTable[i][j];
+          const isDiag = i === 0;
+          newtonHtml += `<td class="py-1 px-2 ${isDiag ? 'bg-purple-50 font-bold text-purple-900' : 'text-slate-600'}">${val !== null ? fmtNum(val, 5) : ''}</td>`;
+        }
+        newtonHtml += `</tr>`;
+      }
+      newtonHtml += `</tbody></table>`;
+      document.getElementById('newton-table-box').innerHTML = newtonHtml;
+
+      let splineHtml = `<table class="w-full text-left border-collapse">
+        <thead class="bg-slate-100 sticky top-0 border-b border-slate-200 text-[10px] text-slate-600">
+          <tr>
+            <th class="py-1.5 px-2">Tramo</th>
+            <th class="py-1.5 px-2">[Vᵢ, Vᵢ₊₁]</th>
+            <th class="py-1.5 px-2">aᵢ</th>
+            <th class="py-1.5 px-2">bᵢ</th>
+            <th class="py-1.5 px-2">cᵢ</th>
+            <th class="py-1.5 px-2">dᵢ</th>
+          </tr>
+        </thead><tbody class="divide-y divide-slate-100">`;
+
+      model.splines.segments.forEach(s => {
+        splineHtml += `<tr>
+          <td class="py-1 px-2 font-semibold text-emerald-800">S${s.idx + 1}</td>
+          <td class="py-1 px-2 text-slate-500">[${fmtNum(s.x0, 2)}, ${fmtNum(s.x1, 2)}]</td>
+          <td class="py-1 px-2">${fmtNum(s.a, 4)}</td>
+          <td class="py-1 px-2">${fmtNum(s.b, 4)}</td>
+          <td class="py-1 px-2">${fmtNum(s.c, 4)}</td>
+          <td class="py-1 px-2">${fmtNum(s.d, 4)}</td>
+        </tr>`;
+      });
+      splineHtml += `</tbody></table>`;
+      document.getElementById('splines-table-box').innerHTML = splineHtml;
+    }
+
+    function copyLatex(key) {
+      const text = state.latestLatex[key];
+      if (!text) return;
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('Ecuación LaTeX copiada al portapapeles', 'success');
+    }
+
+    // -------------------------------------------------------------------------
+    // PESTAÑA 4: CÁLCULO MPPT MULTI-SESIÓN Y DIAGNÓSTICO FOTOVOLTAICO
+    // -------------------------------------------------------------------------
+    function renderMpptTab() {
+      const validKeys = recomputeAllActiveSessions();
+      const hasAny = validKeys.length > 0;
+
+      document.getElementById('mppt-empty-state').classList.toggle('hidden', hasAny);
+      document.getElementById('mppt-content').classList.toggle('hidden', !hasAny);
+      if (!hasAny) return;
+
+      if (!state.computed[state.mpptSession]) {
+        state.mpptSession = validKeys[0];
+      }
+
+      // 1. Llenar tabla comparativa global de todas las sesiones activas (2 a 4)
+      const globalTbody = document.getElementById('global-mppt-tbody');
+      globalTbody.innerHTML = '';
+      const pnom = parseFloat(state.config.pnom);
+      const summaryPeaks = [];
+
+      state.activeSessionKeys.forEach(key => {
+        const model = state.computed[key];
+        const meta = SESSION_META[key];
+        const label = getSessionDisplayName(key);
+
+        if (!model) {
+          globalTbody.innerHTML += `
+            <tr class="text-slate-400">
+              <td class="py-2.5 px-3.5 font-sans font-semibold">${label}</td>
+              <td class="py-2.5 px-3.5">${getValidPoints(key).length} pts</td>
+              <td colspan="5" class="py-2.5 px-3.5 font-sans text-xs italic">Requiere al menos 3 muestras válidas para calcular MPPT</td>
+            </tr>
+          `;
+          return;
+        }
+
+        const [a0, b0] = findAutoBracket(model);
+        const nrQuick = solveNewtonRaphson(
+          model.splines.d1,
+          model.splines.d2,
+          0.5 * (a0 + b0),
+          model.points[0].v,
+          model.points[model.points.length - 1].v,
+          0.0001
+        );
+        const vmpp = nrQuick.root;
+        const pmax = Math.max(0, model.splines.eval(vmpp));
+        const impp = vmpp > 1e-6 ? pmax / vmpp : 0;
+        const rmpp = impp > 1e-6 ? vmpp / impp : 0;
+        const effStr = Number.isFinite(pnom) && pnom > 0 ? `${((pmax / pnom) * 100).toFixed(1)}%` : '—';
+
+        summaryPeaks.push({ key, label, vmpp, impp, pmax, rmpp });
+
+        globalTbody.innerHTML += `
+          <tr class="hover:bg-slate-50 transition-colors">
+            <td class="py-2.5 px-3.5 font-sans font-semibold text-slate-900 flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full ${meta.dotClass}"></span>
+              ${label}
+            </td>
+            <td class="py-2.5 px-3.5 text-slate-600">${model.points.length} pts</td>
+            <td class="py-2.5 px-3.5 font-bold text-slate-900">${vmpp.toFixed(4)} V</td>
+            <td class="py-2.5 px-3.5 text-slate-700">${impp.toFixed(4)} A</td>
+            <td class="py-2.5 px-3.5 font-bold text-emerald-700">${pmax.toFixed(4)} W</td>
+            <td class="py-2.5 px-3.5 text-slate-700">${rmpp.toFixed(2)} Ω</td>
+            <td class="py-2.5 px-3.5 font-semibold text-slate-800">${effStr}</td>
+          </tr>
+        `;
+      });
+
+      // 2. Botones dinámicos para seleccionar sesión detallada
+      const mpptBtns = document.getElementById('mppt-session-buttons');
+      mpptBtns.innerHTML = '';
+      state.activeSessionKeys.forEach(key => {
+        const isReady = Boolean(state.computed[key]);
+        const isSelected = state.mpptSession === key;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.disabled = !isReady;
+        btn.textContent = getSessionDisplayName(key);
+        btn.onclick = () => {
+          state.mpptSession = key;
+          const [aAuto, bAuto] = findAutoBracket(state.computed[key]);
+          document.getElementById('root-a').value = aAuto.toFixed(2);
+          document.getElementById('root-b').value = bAuto.toFixed(2);
+          document.getElementById('root-v0').value = ((aAuto + bAuto) / 2).toFixed(2);
+          renderMpptTab();
+        };
+        btn.className = isSelected
+          ? 'px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-white transition'
+          : isReady
+            ? 'px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition'
+            : 'px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-50 text-slate-400 cursor-not-allowed';
+        mpptBtns.appendChild(btn);
+      });
+
+      const model = state.computed[state.mpptSession];
+      if (!document.getElementById('root-a').value || !document.getElementById('root-b').value) {
+        const [aAuto, bAuto] = findAutoBracket(model);
+        document.getElementById('root-a').value = aAuto.toFixed(2);
+        document.getElementById('root-b').value = bAuto.toFixed(2);
+        document.getElementById('root-v0').value = ((aAuto + bAuto) / 2).toFixed(2);
+      }
+
+      recalculateRoots(summaryPeaks);
+    }
+
+    function recalculateRoots(summaryPeaks = null) {
+      const model = state.computed[state.mpptSession];
+      if (!model) return;
+
+      const vMin = model.points[0].v;
+      const vMax = model.points[model.points.length - 1].v;
+      let a = parseFloat(document.getElementById('root-a').value);
+      let b = parseFloat(document.getElementById('root-b').value);
+      let v0 = parseFloat(document.getElementById('root-v0').value);
+      const tol = Math.max(1e-10, parseFloat(document.getElementById('root-tol').value) || 0.0001);
+
+      if (!Number.isFinite(a) || !Number.isFinite(b) || a >= b) {
+        [a, b] = findAutoBracket(model);
+        document.getElementById('root-a').value = a.toFixed(2);
+        document.getElementById('root-b').value = b.toFixed(2);
+      }
+      if (!Number.isFinite(v0) || v0 < vMin || v0 > vMax) {
+        v0 = 0.5 * (a + b);
+        document.getElementById('root-v0').value = v0.toFixed(2);
+      }
+
+      const bis = solveBisection(model.splines.d1, a, b, tol);
+      const nr = solveNewtonRaphson(model.splines.d1, model.splines.d2, v0, vMin, vMax, tol);
+      const sec = solveSecant(model.splines.d1, a, b, vMin, vMax, tol);
+
+      state.lastRootResults = { bis, nr, sec };
+
+      const populateCard = (prefix, res) => {
+        const vmpp = res.root;
+        const pmax = Math.max(0, model.splines.eval(vmpp));
+        const impp = vmpp > 1e-6 ? pmax / vmpp : 0;
+        const rmpp = impp > 1e-6 ? vmpp / impp : 0;
+
+        document.getElementById(`${prefix}-iter-badge`).textContent = `${res.history.length} iter`;
+        document.getElementById(`${prefix}-vmpp`).textContent = `${vmpp.toFixed(4)} V`;
+        document.getElementById(`${prefix}-impp`).textContent = `${impp.toFixed(4)} A`;
+        document.getElementById(`${prefix}-pmax`).textContent = `${pmax.toFixed(4)} W`;
+        document.getElementById(`${prefix}-rmpp`).textContent = `${rmpp.toFixed(2)} Ω`;
+        document.getElementById(`${prefix}-err`).textContent = `${res.error.toExponential(2)} %`;
+        return { vmpp, impp, pmax, rmpp };
+      };
+
+      populateCard('bis', bis);
+      const nrMetrics = populateCard('nr', nr);
+      populateCard('sec', sec);
+
+      updateDiagnosticPanel(nrMetrics, summaryPeaks);
+
+      const convTraces = [
+        {
+          x: bis.history.map(h => h.iter),
+          y: bis.history.map(h => Math.max(1e-12, h.err)),
+          mode: 'lines+markers',
+          name: 'Bisección (Lineal)',
+          line: { color: '#64748b', width: 2 }
+        },
+        {
+          x: nr.history.map(h => h.iter),
+          y: nr.history.map(h => Math.max(1e-12, h.err)),
+          mode: 'lines+markers',
+          name: 'Newton-Raphson (Cuadrática)',
+          line: { color: '#059669', width: 3 }
+        },
+        {
+          x: sec.history.map(h => h.iter),
+          y: sec.history.map(h => Math.max(1e-12, h.err)),
+          mode: 'lines+markers',
+          name: 'Secante (Superlineal)',
+          line: { color: '#0284c7', width: 2, dash: 'dash' }
+        }
+      ];
+
+      Plotly.newPlot('plotly-convergence-chart', convTraces, {
+        margin: { t: 15, r: 20, b: 42, l: 58 },
+        paper_bgcolor: 'rgba(0,0,0,0)',
+        plot_bgcolor: '#f8fafc',
+        font: { family: 'Inter, sans-serif', color: '#334155', size: 11 },
+        xaxis: { title: 'Número de Iteración (k)', gridcolor: '#e2e8f0', dtick: 1 },
+        yaxis: { title: 'Error Relativo εᵣ (%)', type: 'log', gridcolor: '#e2e8f0' },
+        legend: { orientation: 'h', y: -0.25 }
+      }, { responsive: true, displaylogo: false });
+
+      renderIterationTable();
+    }
+
+    function updateDiagnosticPanel(nrMetrics, summaryPeaks) {
+      const modName = state.config.model || 'Módulo no especificado';
+      const activeLabel = getSessionDisplayName(state.mpptSession);
+      document.getElementById('diag-module-info').textContent = `${modName} · Evaluando: ${activeLabel}`;
+
+      const pnom = parseFloat(state.config.pnom);
+      if (Number.isFinite(pnom) && pnom > 0) {
+        const ratio = (nrMetrics.pmax / pnom) * 100;
+        const clamped = Math.min(100, Math.max(0, ratio));
+        document.getElementById('diag-efficiency').textContent = `${ratio.toFixed(1)} % de P_nom (${pnom} W)`;
+        document.getElementById('diag-efficiency-bar').style.width = `${clamped}%`;
+
+        let statusMsg = '';
+        if (ratio >= 80) {
+          statusMsg = 'Rendimiento óptimo: El módulo opera dentro del rango esperado bajo irradiancia plena sin signos de degradación severa.';
+        } else if (ratio >= 55) {
+          statusMsg = 'Rendimiento moderado: Coherente con irradiancia matutina/vespertina o leve atenuación térmica/suciedad superficial.';
+        } else {
+          statusMsg = 'Baja entrega de potencia respecto a P_nom: Verificar ángulo de incidencia solar, nubosidad o posible degradación de celda.';
+        }
+        document.getElementById('diag-status-text').textContent = statusMsg;
+      } else {
+        document.getElementById('diag-efficiency').textContent = 'P_nom no definida';
+        document.getElementById('diag-efficiency-bar').style.width = '0%';
+        document.getElementById('diag-status-text').textContent =
+          'Ingresa la Potencia Nominal (W) del panel en la Pestaña 2 para calcular automáticamente el porcentaje de aprovechamiento.';
+      }
+
+      // Análisis multi-sesión (2, 3 o 4 horarios)
+      if (summaryPeaks && summaryPeaks.length >= 2) {
+        const maxPeak = summaryPeaks.reduce((best, cur) => (cur.pmax > best.pmax ? cur : best), summaryPeaks[0]);
+        const minPeak = summaryPeaks.reduce((low, cur) => (cur.pmax < low.pmax ? cur : low), summaryPeaks[0]);
+        const spreadP = maxPeak.pmax - minPeak.pmax;
+        const spreadV = maxPeak.vmpp - minPeak.vmpp;
+
+        document.getElementById('diag-shift-text').innerHTML =
+          `De las <strong>${summaryPeaks.length} sesiones</strong> evaluadas, el mayor aprovechamiento se registró en <strong>${maxPeak.label}</strong> (<span class="font-mono font-bold text-emerald-700">${maxPeak.pmax.toFixed(4)} W @ ${maxPeak.vmpp.toFixed(2)} V</span>) y el menor en <strong>${minPeak.label}</strong> (<span class="font-mono">${minPeak.pmax.toFixed(4)} W @ ${minPeak.vmpp.toFixed(2)} V</span>), con una amplitud térmica/irradiancia de <span class="font-mono font-semibold">${spreadP.toFixed(4)} W</span> (<span class="font-mono">${spreadV >= 0 ? '+' : ''}${spreadV.toFixed(3)} V</span>).`;
+      } else {
+        document.getElementById('diag-shift-text').textContent =
+          'Carga datos en 2, 3 o 4 sesiones para comparar el desplazamiento horario de V_mpp y P_max.';
+      }
+    }
+
+    function switchIterTable(method) {
+      state.activeIterTab = method;
+      ['NR', 'BIS', 'SEC'].forEach(m => {
+        const btn = document.getElementById('iter-tab-' + m);
+        if (m === method) {
+          btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-2xs transition';
+        } else {
+          btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+        }
+      });
+      renderIterationTable();
+    }
+
+    function renderIterationTable() {
+      const container = document.getElementById('iter-table-container');
+      if (!state.lastRootResults) return;
+      const { bis, nr, sec } = state.lastRootResults;
+
+      if (state.activeIterTab === 'NR') {
+        let html = `<table class="w-full text-left border-collapse text-xs font-mono">
+          <thead class="bg-slate-100 sticky top-0 border-b border-slate-200 text-[11px] text-slate-600">
+            <tr>
+              <th class="py-2 px-3">Iter (k)</th>
+              <th class="py-2 px-3">Vₖ (V)</th>
+              <th class="py-2 px-3">S'(Vₖ)</th>
+              <th class="py-2 px-3">S''(Vₖ)</th>
+              <th class="py-2 px-3">Vₖ₊₁ (V)</th>
+              <th class="py-2 px-3">Error Rel. εᵣ (%)</th>
+            </tr>
+          </thead><tbody class="divide-y divide-slate-100">`;
+        nr.history.forEach(r => {
+          html += `<tr class="hover:bg-slate-50">
+            <td class="py-1.5 px-3">${r.iter}</td>
+            <td class="py-1.5 px-3">${r.v.toFixed(6)}</td>
+            <td class="py-1.5 px-3">${r.fv.toExponential(4)}</td>
+            <td class="py-1.5 px-3">${r.dfv.toFixed(5)}</td>
+            <td class="py-1.5 px-3 font-bold text-emerald-700">${r.vNext.toFixed(6)}</td>
+            <td class="py-1.5 px-3">${r.err.toExponential(3)}%</td>
+          </tr>`;
+        });
+        html += `</tbody></table>`;
+        container.innerHTML = html;
+      } else if (state.activeIterTab === 'BIS') {
+        let html = `<table class="w-full text-left border-collapse text-xs font-mono">
+          <thead class="bg-slate-100 sticky top-0 border-b border-slate-200 text-[11px] text-slate-600">
+            <tr>
+              <th class="py-2 px-3">Iter (k)</th>
+              <th class="py-2 px-3">a (V)</th>
+              <th class="py-2 px-3">b (V)</th>
+              <th class="py-2 px-3">Vₘ (V)</th>
+              <th class="py-2 px-3">S'(Vₘ)</th>
+              <th class="py-2 px-3">Error Rel. εᵣ (%)</th>
+            </tr>
+          </thead><tbody class="divide-y divide-slate-100">`;
+        bis.history.forEach(r => {
+          html += `<tr class="hover:bg-slate-50">
+            <td class="py-1.5 px-3">${r.iter}</td>
+            <td class="py-1.5 px-3">${r.a.toFixed(5)}</td>
+            <td class="py-1.5 px-3">${r.b.toFixed(5)}</td>
+            <td class="py-1.5 px-3 font-bold text-slate-900">${r.root.toFixed(6)}</td>
+            <td class="py-1.5 px-3">${r.fval.toExponential(4)}</td>
+            <td class="py-1.5 px-3">${r.err.toExponential(3)}%</td>
+          </tr>`;
+        });
+        html += `</tbody></table>`;
+        container.innerHTML = html;
+      } else {
+        let html = `<table class="w-full text-left border-collapse text-xs font-mono">
+          <thead class="bg-slate-100 sticky top-0 border-b border-slate-200 text-[11px] text-slate-600">
+            <tr>
+              <th class="py-2 px-3">Iter (k)</th>
+              <th class="py-2 px-3">Vₖ₋₁ (V)</th>
+              <th class="py-2 px-3">Vₖ (V)</th>
+              <th class="py-2 px-3">S'(Vₖ)</th>
+              <th class="py-2 px-3">Vₖ₊₁ (V)</th>
+              <th class="py-2 px-3">Error Rel. εᵣ (%)</th>
+            </tr>
+          </thead><tbody class="divide-y divide-slate-100">`;
+        sec.history.forEach(r => {
+          html += `<tr class="hover:bg-slate-50">
+            <td class="py-1.5 px-3">${r.iter}</td>
+            <td class="py-1.5 px-3">${r.xPrev.toFixed(5)}</td>
+            <td class="py-1.5 px-3">${r.xCurr.toFixed(5)}</td>
+            <td class="py-1.5 px-3">${r.fCurr.toExponential(4)}</td>
+            <td class="py-1.5 px-3 font-bold text-sky-700">${r.xNext.toFixed(6)}</td>
+            <td class="py-1.5 px-3">${r.err.toExponential(3)}%</td>
+          </tr>`;
+        });
+        html += `</tbody></table>`;
+        container.innerHTML = html;
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // INICIALIZACIÓN AL CARGAR LA PÁGINA
+    // -------------------------------------------------------------------------
+    window.addEventListener('DOMContentLoaded', () => {
+      setupDragAndDrop();
+      syncConfig();
+      renderSessionManagementUI();
+      renderDataTable();
+      if (window.lucide) lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
