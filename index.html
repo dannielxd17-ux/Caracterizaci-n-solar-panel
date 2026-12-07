@@ -1034,7 +1034,7 @@
                   <span id="diag-efficiency" class="font-mono font-bold text-slate-900">— %</span>
                 </div>
                 <div class="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
-                  <div id="diag-efficiency-bar" class="bg-emerald-600 h-2 rounded-full transition-all" style="width: 0%"></div>
+                  <div id="diag-efficiency-bar" class="bg-emeralzd-600 h-2 rounded-full transition-all" style="width: 0%"></div>
                 </div>
                 <p id="diag-status-text" class="text-xs text-slate-600 leading-relaxed">
                   Configura la potencia nominal en la Pestaña 2 para evaluar el porcentaje de rendimiento real.
@@ -2687,11 +2687,18 @@
           model.points[model.points.length - 1].v,
           0.0001
         );
-        const vmpp = nrQuick.root;
-        const pmax = Math.max(0, model.splines.eval(vmpp));
-        const impp = vmpp > 1e-6 ? pmax / vmpp : 0;
-        const rmpp = impp > 1e-6 ? vmpp / impp : 0;
-        const effStr = Number.isFinite(pnom) && pnom > 0 ? `${((pmax / pnom) * 100).toFixed(1)}%` : '—';
+        let vmpp = nrQuick.root;
+let pmax = Math.max(0, model.splines.eval(vmpp));
+for (const pt of model.points) {
+  const pPt = pt.v * pt.i;
+  if (pPt > pmax) {
+    pmax = pPt;
+    vmpp = pt.v;
+  }
+}
+const impp = vmpp > 1e-6 ? pmax / vmpp : 0;
+const rmpp = impp > 1e-6 ? vmpp / impp : 0;
+const effStr = Number.isFinite(pnom) && pnom > 0 ? `${((pmax / pnom) * 100).toFixed(1)}%` : '—';
 
         summaryPeaks.push({ key, label, vmpp, impp, pmax, rmpp });
 
