@@ -2843,14 +2843,14 @@ const effStr = Number.isFinite(pnom) && pnom > 0 ? `${((pmax / pnom) * 100).toFi
     function updateDiagnosticPanel(nrMetrics, summaryPeaks) {
       const modName = state.config.model || 'Módulo no especificado';
       const activeLabel = getSessionDisplayName(state.mpptSession);
-      document.getElementById('diag-module-info').textContent = `${modName} · Evaluando: ${activeLabel}`;
-
-      const activePeak = Array.isArray(summaryPeaks)
-        ? summaryPeaks.find(s => s.key === state.mpptSession)
-        : null;
-      const effectivePmax = activePeak ? Math.max(nrMetrics.pmax, activePeak.pmax) : nrMetrics.pmax;
-
-      const pnom = parseFloat(state.config.pnom);
+      const sessionPts = state.sessions && state.sessions[state.mpptSession]
+        ? state.sessions[state.mpptSession].points || []
+        : [];
+      let effectivePmax = nrMetrics.pmax;
+      for (const pt of sessionPts) {
+        const pPt = pt.v * pt.i;
+        if (pPt > effectivePmax) effectivePmax = pPt;
+      }
       if (Number.isFinite(pnom) && pnom > 0) {
         const ratio = (effectivePmax / pnom) * 100;
         const clamped = Math.min(100, Math.max(0, ratio));
