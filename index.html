@@ -2845,9 +2845,14 @@ const effStr = Number.isFinite(pnom) && pnom > 0 ? `${((pmax / pnom) * 100).toFi
       const activeLabel = getSessionDisplayName(state.mpptSession);
       document.getElementById('diag-module-info').textContent = `${modName} · Evaluando: ${activeLabel}`;
 
+      const activePeak = Array.isArray(summaryPeaks)
+        ? summaryPeaks.find(s => s.key === state.mpptSession)
+        : null;
+      const effectivePmax = activePeak ? Math.max(nrMetrics.pmax, activePeak.pmax) : nrMetrics.pmax;
+
       const pnom = parseFloat(state.config.pnom);
       if (Number.isFinite(pnom) && pnom > 0) {
-        const ratio = (nrMetrics.pmax / pnom) * 100;
+        const ratio = (effectivePmax / pnom) * 100;
         const clamped = Math.min(100, Math.max(0, ratio));
         document.getElementById('diag-efficiency').textContent = `${ratio.toFixed(1)} % de P_nom (${pnom} W)`;
         document.getElementById('diag-efficiency-bar').style.width = `${clamped}%`;
